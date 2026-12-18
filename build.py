@@ -6,7 +6,7 @@ NM = os.path.join(ROOT, 'node_modules')
 rd = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 s = rd(ROOT, 'src', 'app.html')
 names = set(re.findall(r"(?:svgIcon\(|data-ic=\"|ic:')([a-z0-9-]+)", s))
-names |= {'share-2', 'camera', 'grip-vertical', 'loader', 'pause', 'play'}
+names |= {'chevron-up', 'chevron-down', 'share-2', 'camera', 'grip-vertical', 'loader', 'pause', 'play'}
 icons = {}
 for n in sorted(names):
     p = os.path.join(NM, 'lucide-static', 'icons', n + '.svg')

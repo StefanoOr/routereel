@@ -10,6 +10,13 @@ Tutto sta in **un solo file HTML** (`index.html`): nessuna installazione, nessun
 3. Aggiungi le tappe (ricerca, coordinate o clic sulla mappa) e il mezzo per ogni tratta.
 4. Premi ▶ per l'anteprima, poi **Esporta video**.
 
+## Sul telefono
+Apri **https://stefanoor.github.io/routereel/** e installala come app:
+- **Android (Chrome)**: pulsante **Installa app** in alto, oppure menu ⋮ → *Installa app*.
+- **iPhone (Safari)**: tasto Condividi ⬆︎ → *Aggiungi alla schermata Home*.
+
+L'app si apre anche offline; mappa, ricerca luoghi e percorsi richiedono internet. L'export video funziona con Chrome su Android e con Safari aggiornato su iPhone (consigliato 1080p).
+
 ## Funzioni principali
 - 8 mezzi con **modelli 3D** (aereo, auto, moto, bus, treno, nave, bici, a piedi) o icone piatte
 - Percorsi stradali reali (OSRM), voli su arco o rotta di cerchio massimo, **scali**
