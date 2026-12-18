@@ -5,7 +5,7 @@ Crea **video animati dei tuoi viaggi su mappa**, in stile reel: l'aereo, il tren
 Tutto sta in **un solo file HTML** (`index.html`): nessuna installazione, nessun server.
 
 ## Come si usa
-1. Scarica `index.html` e aprilo con **Chrome** o **Edge** (serve internet per mappa, ricerca luoghi e percorsi).
+1. Apri **https://stefanoor.github.io/routereel/** oppure scarica `index.html` e aprilo con **Chrome** o **Edge** (serve internet per mappa, ricerca luoghi e percorsi).
 2. Scegli un viaggio dal menu **I miei viaggi** oppure creane uno nuovo.
 3. Aggiungi le tappe (ricerca, coordinate o clic sulla mappa) e il mezzo per ogni tratta.
 4. Premi ▶ per l'anteprima, poi **Esporta video**.
@@ -16,7 +16,9 @@ Tutto sta in **un solo file HTML** (`index.html`): nessuna installazione, nessun
 - Import tracce **GPX / KML / GeoJSON**
 - 6 stili di mappa, **vista globo**, **rilievi 3D**, 6 **stili pronti**
 - Camera *Segue*, *Inseguimento 3D* o *Inquadra*, inclinazione 3D
-- Foto per tappa, date, contatore km, riepilogo con km e tratte per mezzo
+- Foto per tappa (singole o a **mosaico**), **una frase per tappa**, date, contatore km, riepilogo con km e tratte per mezzo
+- **Codici aeroporto** sui voli (es. CAG → LIN), rilevati in automatico o scelti a mano
+- **Link condivisibile**: un indirizzo che apre il viaggio su un altro PC (senza foto)
 - Effetti: scia luminosa, scie dell'aereo, coriandoli all'arrivo
 - Durata automatica (più tratte = ritmo più veloce) o fissa 15/30/60 s
 - Export MP4 (WebCodecs) 720p–4K, 30/60 fps, con musica; copertina PNG
@@ -32,5 +34,5 @@ python3 build.py   # rigenera index.html
 
 ## Crediti
 Mappe © [OpenStreetMap](https://www.openstreetmap.org/copyright), [CARTO](https://carto.com/attributions), [OpenFreeMap](https://openfreemap.org), Esri.
-Ricerca luoghi: Nominatim. Percorsi: OSRM / FOSSGIS.
+Ricerca luoghi: Nominatim. Aeroporti: OurAirports (pubblico dominio). Percorsi: OSRM / FOSSGIS.
 Librerie: MapLibre GL (BSD-3), three.js (MIT), mp4-muxer (MIT), Lucide (ISC).
