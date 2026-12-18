@@ -38,6 +38,7 @@ Apri il sito dal telefono e installala come un’app:
 - 🛩️ **Mezzi in 3D** che si muovono sulla mappa: l’aereo si alza in volo e lascia le scie, l’auto segue le strade vere
 - 📸 **Foto alle tappe**, anche più foto insieme a mosaico, e **una frase** per ogni posto
 - 🔁 **Scali** (es. Cagliari ✈️ Milano 🚆 Mendrisio) e **codici degli aeroporti** (CAG → LIN)
+- 🇮🇹 **Bandiere** accanto alle città e conteggio dei **Paesi visitati**
 - 🌍 Mappe a colori, chiare, scure, **satellite**, con **montagne in 3D** o con la **Terra curva**
 - 🎬 Camera che **segue il mezzo** o **lo insegue in 3D**, durata automatica o fissa (15, 30, 60 secondi)
 - 🎵 **Musica** di sottofondo che sfuma alla fine
@@ -51,6 +52,7 @@ Apri il sito dal telefono e installala come un’app:
 **Devo registrarmi?** No. I tuoi viaggi restano salvati nel tuo browser.
 **Serve internet?** Sì, per vedere la mappa e cercare le città. L’app però si apre anche offline.
 **Quale browser?** Chrome o Edge sul computer; Chrome su Android; Safari aggiornato su iPhone.
+**Vedo “La mappa 3D non può partire”?** Il browser ha la grafica 3D disattivata: in Chrome vai su Impostazioni → Sistema → attiva “Usa l’accelerazione grafica” e riavvia.
 
 ---
 
@@ -62,5 +64,5 @@ npm install
 python3 build.py   # rigenera index.html
 ```
 
-Crediti: mappe © [OpenStreetMap](https://www.openstreetmap.org/copyright), [CARTO](https://carto.com/attributions), [OpenFreeMap](https://openfreemap.org), Esri · ricerca luoghi Nominatim · percorsi OSRM / FOSSGIS · aeroporti OurAirports (pubblico dominio) · librerie MapLibre GL (BSD-3), three.js (MIT), mp4-muxer (MIT), Lucide (ISC).
+Crediti: mappe © [OpenStreetMap](https://www.openstreetmap.org/copyright), [CARTO](https://carto.com/attributions), [OpenFreeMap](https://openfreemap.org), Esri · ricerca luoghi Nominatim · percorsi OSRM / FOSSGIS · aeroporti OurAirports (pubblico dominio) · librerie MapLibre GL (BSD-3), three.js (MIT), mp4-muxer (MIT), Lucide (ISC), bandiere flag-icons (MIT).
 Le immagini di questa pagina usano una mappa di base semplificata (Natural Earth); nell’app la mappa è più dettagliata.

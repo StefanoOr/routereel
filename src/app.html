@@ -283,6 +283,7 @@ h3:first-child{margin-top:2px}
       <div class="row"><div><label>Nomi delle tappe</label></div><label class="sw2"><input type="checkbox" data-k="labels"><span></span></label></div>
       <div class="row"><div><label>Contatore km</label><small>Distanza percorsa in alto a destra</small></div><label class="sw2"><input type="checkbox" data-k="odometer"><span></span></label></div>
       <div class="row"><div><label>Titolo in alto</label><small>Resta visibile per tutto il video</small></div><label class="sw2"><input type="checkbox" data-k="banner"><span></span></label></div>
+      <div class="row"><div><label>Bandiere</label><small>Bandiera del Paese accanto al nome delle tappe e nel riepilogo</small></div><label class="sw2"><input type="checkbox" data-k="flags"><span></span></label></div>
       <div class="row"><div><label>Codici aeroporto sui voli</label><small>“CAG → LIN” nell’etichetta della tratta</small></div><label class="sw2"><input type="checkbox" data-k="iata"><span></span></label></div>
       <div class="row"><div><label>Etichetta tratta</label><small>“Roma → Firenze · 231 km” in basso</small></div><label class="sw2"><input type="checkbox" data-k="legLabel"><span></span></label></div>
       <div class="row"><div><label>Date delle tappe</label><small>Sotto il nome, se le hai inserite</small></div><label class="sw2"><input type="checkbox" data-k="dates"><span></span></label></div>
@@ -434,13 +435,24 @@ function applyTheme(k){
 }
 /* Aeroporti con voli di linea (OurAirports, pubblico dominio): CODICE,lat,lon,L|M */
 const AIRPORTS_RAW = "{{AIRPORTS}}";
+const FLAGS = {{FLAGS_JSON}}; const flagImg = new Image(); flagImg.src = "data:image/png;base64,{{FLAGS_PNG}}";
+const flagIdx = Object.fromEntries(FLAGS.codes.map((c,i)=>[c,i]));
+function drawFlag(cc,x,y,w){ const i=flagIdx[(cc||'').toLowerCase()]; if (i==null || !flagImg.complete) return false; const h=w*.75;
+  ctx.save(); rr(x,y,w,h,w*.12); ctx.clip(); ctx.drawImage(flagImg,(i%FLAGS.cols)*FLAGS.w,Math.floor(i/FLAGS.cols)*FLAGS.h,FLAGS.w,FLAGS.h,x,y,w,h); ctx.restore();
+  ctx.save(); ctx.strokeStyle='rgba(0,0,0,.15)'; ctx.lineWidth=.8; rr(x,y,w,h,w*.12); ctx.stroke(); ctx.restore(); return true; }
 let AIRPORTS=null;
 function nearestAirport(lat,lon){
-  if (!AIRPORTS) AIRPORTS=AIRPORTS_RAW.split(';').map(r=>{ const [c,a,b,t]=r.split(','); return [c,+a,+b,t==='L']; });
+  if (!AIRPORTS) AIRPORTS=AIRPORTS_RAW.split(';').map(r=>{ const [c,a,b,t,cc]=r.split(','); return [c,+a,+b,t==='L',cc]; });
   let best=null, bs=1e9;
   for (const [c,a,b,L] of AIRPORTS){ if (Math.abs(a-lat)>1.2) continue; const d=hav([lon,lat],[b,a]); if (d>110) continue; const sc=d*(L?1:2); if (sc<bs){ bs=sc; best=c; } }
   return best;
 }
+function nearestCountry(lat,lon){
+  if (!AIRPORTS) nearestAirport(0,0);
+  let best=null, bd=1e9; for (const [c,a,b,L,cc] of AIRPORTS){ if (Math.abs(a-lat)>3) continue; const d=hav([lon,lat],[b,a]); if (d<bd){ bd=d; best=cc; } }
+  return bd<300 ? best : null;
+}
+const countryOf = s => (s.cc || (s.lat!=null ? nearestCountry(s.lat,s.lon) : '') || '').toUpperCase();
 const iataOf = s => (s.iata||'').toUpperCase() || (s.lat!=null ? nearestAirport(s.lat,s.lon) : null) || '';
 const COLORS = ['#ff4d2e','#ffb000','#16a34a','#0ea5e9','#2563eb','#7c3aed','#ec4899','#111827','#ffffff'];
 const FORMATS = { '9:16':[540,960], '4:5':[540,675], '1:1':[540,540], '16:9':[960,540] };
@@ -449,13 +461,13 @@ const PREVIEW_PR = IS_MOBILE ? 1.25 : Math.min(2, Math.max(1.25, devicePixelRati
 
 const DEFAULTS = {
   title:'Il mio viaggio', subtitle:'Dicembre 2026', style:'voyager', color:'#ff4d2e', line:'auto', lineW:1,
-  icons:'3d', fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
+  icons:'3d', flags:true, fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
   intro:true, summary:true, format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
 };
 let P = JSON.parse(JSON.stringify(DEFAULTS));
 let stops = [];
 let uid = 1;
-const mkStop = o => ({ id:uid++, name:'', lat:null, lon:null, mode:'car', photos:[], track:null, date:'', layover:false, note:'', iata:'', ...o });
+const mkStop = o => ({ id:uid++, name:'', lat:null, lon:null, mode:'car', photos:[], track:null, date:'', layover:false, note:'', iata:'', cc:'', ...o });
 const SAMPLE = () => [
   mkStop({ name:'Cagliari', lat:39.2238, lon:9.1217,  mode:'plane' }),
   mkStop({ name:'Roma',     lat:41.9028, lon:12.4964, mode:'train' }),
@@ -468,8 +480,17 @@ let music = null; // {name, buffer}
 let cssW = 540, cssH = 960, U = 18, PR = PREVIEW_PR;
 const out = $('#out'), ctx = out.getContext('2d');
 const toast = (m, ms=3500) => { const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),ms); };
-window.addEventListener('error', e => toast('Errore: ' + (e.message || e), 6000));
+window.addEventListener('error', e => { if (window.__noGL || String(e.message).includes('NOWEBGL')) return; toast('Errore: ' + (e.message || e), 6000); });
 
+const HAS_GL = (()=>{ try{ const c=document.createElement('canvas'); return !!(c.getContext('webgl2')||c.getContext('webgl')); }catch(e){ return false; } })();
+if (!HAS_GL){
+  document.body.insertAdjacentHTML('beforeend',`<div class="modal"><div class="card"><h2>La mappa 3D non può partire</h2>
+    <p class="small" style="font-size:14px;line-height:1.55">Questo browser o questo computer non permette la grafica 3D (WebGL), che serve per disegnare la mappa e i mezzi.</p>
+    <ul class="small" style="font-size:14px;line-height:1.6;padding-left:18px"><li>Apri la pagina con <b>Chrome</b> o <b>Edge</b> aggiornati.</li>
+    <li>In Chrome: Impostazioni → Sistema → attiva <b>“Usa l’accelerazione grafica”</b> e riavvia il browser.</li>
+    <li>Su PC aziendali o remoti potrebbe essere bloccata: prova da un altro computer o dal telefono.</li></ul></div></div>`);
+  window.__noGL = true; throw new Error('NOWEBGL');
+}
 const map = new maplibregl.Map({
   container:'map', style:STYLES[P.style].url, center:[12,42], zoom:4,
   interactive:false, attributionControl:false, pixelRatio:PR, fadeDuration:0,
@@ -557,6 +578,7 @@ async function buildPath(s, t){
   const key = `${a}|${b}|${m.kind}`; if (pathCache.has(key)) return pathCache.get(key);
   let r = null;
   if (m.kind==='road') r = await fetchRoute('https://router.project-osrm.org/route/v1/driving', a, b);
+  if (m.kind==='rail'){ r = await fetchRoute('https://router.project-osrm.org/route/v1/driving', a, b); if (r){ r.km*=0.95; r.railApprox=true; } }
   if (m.kind==='bike') r = await fetchRoute('https://routing.openstreetmap.de/routed-bike/route/v1/driving', a, b);
   if (m.kind==='foot') r = await fetchRoute('https://routing.openstreetmap.de/routed-foot/route/v1/driving', a, b);
   if (r) r.road = true;
@@ -610,7 +632,7 @@ async function build(){
   for (let i=0;i<valid.length-1;i++){
     const r = await buildPath(valid[i], valid[i+1]);
     if (tok!==buildTok) return;
-    legs.push({ ...prep(r.coords), km:r.km, fallback:r.fallback, mode:valid[i].mode, from:valid[i], to:valid[i+1], i });
+    legs.push({ ...prep(r.coords), km:r.km, fallback:r.fallback, railApprox:r.railApprox, mode:valid[i].mode, from:valid[i], to:valid[i+1], i });
   }
   const all = legs.flatMap(l=>l.coords).concat(valid.map(s=>[s.lon,s.lat]));
   const overview = camFit(all, 11);
@@ -639,6 +661,8 @@ async function build(){
       { kind:'text', kick:'La tratta più lunga', big:`${long.from.name} → ${long.to.name}`, sub:fmtDist(long.km), mode:long.mode },
     ];
     if (top && top[1]>=2) list.push({ kind:'text', kick:'La città più visitata', big:top[0], sub:`${top[1]} volte` });
+    const ccs=[...new Set(valid.map(countryOf).filter(Boolean))];
+    if (ccs.length>1) list.push({ kind:'flags', kick:'Paesi visitati', ccs, sub:`${ccs.length} Paesi` });
     list.push({ kind:'text', kick:'In totale', big:`${places} ${places===1?'luogo':'luoghi'}`, sub: P.dates&&valid.some(v=>v.date) ? '' : (subtitleText()||'') });
     return { list };
   };
@@ -866,14 +890,15 @@ const setFont = (w,s) => ctx.font = `${w} ${s}px ${FONT}`;
 function fitFontT(text,w,size,maxW){ const f=()=>ctx.font=`${w} ${size}px ${titleFam()}`; f(); while(ctx.measureText(text).width>maxW && size>6){ size*=.94; f(); } return size; }
 function fitFont(text,w,size,maxW){ setFont(w,size); while(ctx.measureText(text).width>maxW && size>6){ size*=.94; setFont(w,size); } return size; }
 function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
-function pill(text,x,y,fs,bg,fg,iconKey,sub=''){
-  setFont(500,fs*.85); const sw=sub?ctx.measureText(sub).width+fs*.5:0;
-  setFont(650,fs); const tw=ctx.measureText(text).width+sw, ic=iconKey?fs*1.7:0, h=fs*2, w=tw+fs*1.4+(ic?ic+fs*.35:0);
+function pill(text,x,y,fs,bg,fg,iconKey,sub='',cc=''){
+  setFont(500,fs*.85); const sw=sub?ctx.measureText(sub).width+fs*.5:0, fw=(cc&&flagIdx[cc.toLowerCase()]!=null)?fs*1.35+fs*.4:0;
+  setFont(650,fs); const tw=ctx.measureText(text).width+sw+fw, ic=iconKey?fs*1.7:0, h=fs*2, w=tw+fs*1.4+(ic?ic+fs*.35:0);
   ctx.save(); ctx.fillStyle=bg; ctx.shadowColor='rgba(0,0,0,.22)'; ctx.shadowBlur=fs*.7; ctx.shadowOffsetY=fs*.12;
   rr(x-w/2,y-h/2,w,h,h/2); ctx.fill(); ctx.restore();
   let tx=x-w/2+fs*.7;
   if (ic){ ctx.save(); ctx.fillStyle=P.color; ctx.beginPath(); ctx.arc(tx+ic/2-fs*.25,y,ic/2,0,7); ctx.fill();
     if (iconImg[iconKey]) ctx.drawImage(iconImg[iconKey],tx+ic/2-fs*.25-ic*.3,y-ic*.3,ic*.6,ic*.6); ctx.restore(); tx+=ic+fs*.1; }
+  if (fw){ drawFlag(cc,tx,y-fs*.5,fs*1.35); tx+=fw; }
   ctx.fillStyle=fg; ctx.textAlign='left'; ctx.textBaseline='middle'; setFont(650,fs); ctx.fillText(text,tx,y+fs*.04);
   if (sub){ const nx=tx+ctx.measureText(text).width+fs*.5; setFont(500,fs*.85); ctx.fillStyle='#6b7280'; ctx.fillText(sub,nx,y+fs*.06); }
 }
@@ -960,7 +985,7 @@ function drawStop(s,a,i,age=9){
   if (P.marker==='num'){ ctx.beginPath(); ctx.arc(x,y,U*.72*k,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(x,y,U*.56*k,0,7); ctx.fillStyle=P.color; ctx.fill();
     ctx.fillStyle=P.color==='#ffffff'?'#15171c':'#fff'; setFont(800,U*.7*k); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(i+1),x,y+U*.03); }
   else { ctx.beginPath(); ctx.arc(x,y,U*.28*k,0,7); ctx.fillStyle=P.color; ctx.fill(); }
-  if (P.labels) LABELS.push({ text:s.name||`Tappa ${i+1}`, sub:P.dates&&s.date?fmtDate(s.date):'', x, y:y-U*1.55, a: P.fx&&age<1.2 ? clamp((age-.08)/.3,0,1) : a, pr:i });
+  if (P.labels) LABELS.push({ text:s.name||`Tappa ${i+1}`, cc:P.flags?countryOf(s):'', sub:P.dates&&s.date?fmtDate(s.date):'', x, y:y-U*1.55, a: P.fx&&age<1.2 ? clamp((age-.08)/.3,0,1) : a, pr:i });
   ctx.restore();
 }
 let LABELS=[], SHOWN=new Set();
@@ -969,12 +994,12 @@ function drawLabels(priority){
   LABELS.sort((A,B)=>(B.pr===priority)-(A.pr===priority) || SHOWN.has(B.pr)-SHOWN.has(A.pr) || B.pr-A.pr);
   const now=new Set();
   for (const L of LABELS){
-    setFont(650,fs); let w=ctx.measureText(L.text).width+fs*1.4; if (L.sub){ setFont(500,fs*.85); w+=ctx.measureText(L.sub).width+fs*.5; }
+    setFont(650,fs); let w=ctx.measureText(L.text).width+fs*1.4+(L.cc?fs*1.75:0); if (L.sub){ setFont(500,fs*.85); w+=ctx.measureText(L.sub).width+fs*.5; }
     const r={x:L.x-w/2-2,y:L.y-fs-2,w:w+4,h:fs*2+4};
     if (placed.some(q=>r.x<q.x+q.w && q.x<r.x+r.w && r.y<q.y+q.h && q.y<r.y+r.h)) continue;
     if (L.a<=0) continue;
     placed.push(r); now.add(L.pr); ctx.save(); ctx.globalAlpha=L.a; const e=smooth(L.a); ctx.translate(L.x,L.y+(1-e)*U*.7); ctx.scale(.75+.25*e,.75+.25*e);
-    pill(L.text,0,0,fs,'rgba(255,255,255,.97)','#15171c',null,L.sub); ctx.restore();
+    pill(L.text,0,0,fs,'rgba(255,255,255,.97)','#15171c',null,L.sub,L.cc); ctx.restore();
   }
   LABELS=[]; SHOWN=now;
 }
@@ -1094,12 +1119,15 @@ function drawSummary(a){
   const x=(cssW-W)/2, y=cssH-H-Math.max(U*1.6,SAFE().bottom)-(1-smooth(a))*U*2;
   ctx.fillStyle='rgba(255,255,255,.98)'; ctx.shadowColor='rgba(0,0,0,.3)'; ctx.shadowBlur=U*1.2; ctx.shadowOffsetY=U*.3; rr(x,y,W,H,U*1.1); ctx.fill();
   ctx.shadowColor='transparent'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillStyle='#15171c';
-  fitFontT(P.title,850,U*1.45,W-U*2.4); ctx.fillText(P.title,x+U*1.2,y+U*2.4);
+  const fl=P.flags?[...new Set(TL.valid.map(countryOf).filter(Boolean))].slice(0,5):[], fwid=fl.length?fl.length*U*1.45+U*.4:0;
+  fl.forEach((c,k)=>drawFlag(c,x+W-U*1.2-fwid+U*.4+k*U*1.45,y+U*1.25,U*1.2));
+  fitFontT(P.title,850,U*1.45,W-U*2.4-fwid); ctx.fillText(P.title,x+U*1.2,y+U*2.4);
   const sub=subtitleText(); ctx.fillStyle='#6b7280'; fitFont(sub,500,U*.8,W-U*2.4); ctx.fillText(sub,x+U*1.2,y+U*3.6);
   const nLay=TL.valid.filter((v,i)=>v.layover&&i>0&&i<TL.valid.length-1).length;
   const places=new Set(TL.valid.filter((v,i)=>!(v.layover&&i>0&&i<TL.valid.length-1)).map(v=>v.lat.toFixed(2)+','+v.lon.toFixed(2))).size;
   const kmv=fmtN((P.units==='mi'?TL.km*0.621371:TL.km)*cu);
-  const stats=[[Math.round(places*cu),places===1?'luogo':'luoghi'],[kmv,P.units==='mi'?'mi':'km']]; if (TL.days) stats.push([Math.round(TL.days*cu),'giorni']);
+  const ccs=[...new Set(TL.valid.map(countryOf).filter(Boolean))];
+  const stats=[[Math.round(places*cu),places===1?'luogo':'luoghi'],...(ccs.length>1?[[Math.round(ccs.length*cu),'Paesi']]:[]),[kmv,P.units==='mi'?'mi':'km']]; if (TL.days) stats.push([Math.round(TL.days*cu),'giorni']);
   let sx=x+U*1.2;
   for (const [v,l] of stats){ ctx.fillStyle=P.color==='#ffffff'?'#15171c':P.color; setFont(850,U*1.7); ctx.fillText(v,sx,y+U*6);
     const vw=ctx.measureText(String(v)).width; ctx.fillStyle='#6b7280'; setFont(600,U*.8); ctx.fillText(l,sx+vw+U*.35,y+U*6); sx+=vw+ctx.measureText(l).width+U*1.6; }
@@ -1142,6 +1170,9 @@ function drawWrap(w){
       ctx.fillStyle='rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fill();
       if (iconImg[m]) ctx.drawImage(iconImg[m],-r*.6,-r*.6,r*1.2,r*1.2);
       ctx.fillStyle='#fff'; fitFontT(String(c),900,U*1.5,r*2); ctx.fillText(String(c),0,r+U*1.1); ctx.restore(); x+=2*r+gap; });
+  } else if (sl.kind==='flags'){
+    const n=Math.min(sl.ccs.length,6), fw=Math.min(U*4,cssW*.8/n-U*.6), gap=U*.6, tw=n*fw+(n-1)*gap; let x=cssW/2-tw/2;
+    sl.ccs.slice(0,6).forEach((c,k)=>{ const ek=smooth(clamp((w.u-k*.12)/.35,0,1)); ctx.save(); ctx.translate(x+fw/2,cy); ctx.scale(ek,ek); ctx.shadowColor='rgba(0,0,0,.3)'; ctx.shadowBlur=U*.6; drawFlag(c,-fw/2,-fw*.375,fw); ctx.restore(); x+=fw+gap; });
   } else {
     fitFontT(sl.big,900,U*2.6,cssW*.88); ctx.fillText(sl.big,cssW/2,cy);
   }
@@ -1269,9 +1300,9 @@ window.addEventListener('resize', fitStage);
 
 /* ===================== UI: tappe ===================== */
 async function geoSearch(q){
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=it&q='+encodeURIComponent(q));
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=it&q='+encodeURIComponent(q));
   const j = await r.json();
-  return j.map(x=>({ name:x.name || x.display_name.split(',')[0], full:x.display_name, lat:+x.lat, lon:+x.lon }));
+  return j.map(x=>({ name:x.name || x.display_name.split(',')[0], full:x.display_name, lat:+x.lat, lon:+x.lon, cc:((x.address&&x.address.country_code)||'').toUpperCase() }));
 }
 const COORD_RE = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
 function renderStops(){
@@ -1322,12 +1353,12 @@ function renderStops(){
 let dragId = null;
 function updateLegKm(){
   if (!TL) return;
-  for (const L of TL.legs){ const el=document.querySelector(`.leg[data-id="${L.from.id}"] .legkm`); if (el) el.textContent=fmtDist(L.km)+(L.fallback?' ≈':''); if (el && L.fallback) el.title='Percorso stradale non disponibile: linea diretta'; }
+  for (const L of TL.legs){ const el=document.querySelector(`.leg[data-id="${L.from.id}"] .legkm`); if (el) el.textContent=fmtDist(L.km)+(L.fallback?' ≈':''); if (el && L.fallback) el.title='Percorso stradale non disponibile: linea diretta'; if (el && L.railApprox) el.title='Treno: percorso via terra stimato'; }
 }
 function wireSearch(s,card,inp){
   let box=null, items=[], sel=0, timer, reqN=0;
   const close=()=>{ box&&box.remove(); box=null; };
-  const choose=it=>{ s.name=it.name; s.lat=it.lat; s.lon=it.lon; inp.value=s.name; close(); renderStops(); scheduleBuild();
+  const choose=it=>{ s.name=it.name; s.lat=it.lat; s.lon=it.lon; s.cc=it.cc||''; inp.value=s.name; close(); renderStops(); scheduleBuild();
     if (it.full==='Coordinate') reverseName(it.lat,it.lon).then(n=>{ if(n && s.lat===it.lat){ s.name=n; renderStops(); save(); } }); };
   const show=()=>{ close(); if(!items.length) return; box=document.createElement('div'); box.className='sugg';
     box.innerHTML=items.map((it,k)=>`<div class="${k===sel?'on':''}">${esc(it.name)}<small>${esc(it.full)}</small></div>`).join('');
@@ -1360,7 +1391,7 @@ $('#btnAdd').onclick=()=>{ const last=stops[stops.length-1]; stops.push(mkStop({
 /* ---- clic sulla mappa ---- */
 async function reverseName(lat,lon){
   try{ const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=it&lat=${lat}&lon=${lon}`)).json();
-    const a=j.address||{}; return j.name || a.city || a.town || a.village || a.municipality || a.county || a.state || ''; }catch(e){ return ''; }
+    const a=j.address||{}; reverseName.cc=(a.country_code||'').toUpperCase(); return j.name || a.city || a.town || a.village || a.municipality || a.county || a.state || ''; }catch(e){ return ''; }
 }
 out.addEventListener('click', e=>{ if (exporting) return; clearTimeout(out._ct); out._ct=setTimeout(()=>{ playing?pause():play(); },250); });
 out.addEventListener('dblclick', async e=>{ clearTimeout(out._ct);
@@ -1370,7 +1401,7 @@ out.addEventListener('dblclick', async e=>{ clearTimeout(out._ct);
   const last=stops[stops.length-1];
   const s=mkStop({ name:`Tappa ${stops.length+1}`, lat:+ll.lat.toFixed(5), lon:+ll.lng.toFixed(5), mode:last?last.mode:'car' });
   stops.push(s); renderStops(); scheduleBuild();
-  const n=await reverseName(s.lat,s.lon); if (n && stops.includes(s)){ s.name=n; renderStops(); save(); }
+  const n=await reverseName(s.lat,s.lon); if (n && stops.includes(s)){ s.name=n; s.cc=reverseName.cc||''; renderStops(); save(); }
   toast(`Tappa aggiunta: ${s.name}`);
 });
 
@@ -1463,7 +1494,7 @@ function wireSettings(){
 }
 
 /* ===================== salvataggio ===================== */
-function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
+function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
 const C = { cag:['Cagliari',39.2238,9.1217], zur:['Zurigo',47.3769,8.5417], rom:['Roma',41.9028,12.4964], bz:['Bolzano',46.4983,11.3548],
   rc:['Reggio Calabria',38.1113,15.6473], bari:['Bari',41.1171,16.8719], mi:['Milano',45.4642,9.19], terni:['Terni',42.5636,12.6427] };
@@ -1714,7 +1745,7 @@ $$('[data-ic]').forEach(el=>{ if (el.className) el.innerHTML=svgIcon(el.dataset.
   await loadIcons();
   requestAnimationFrame(frame);
   if (map.loaded() || map.isStyleLoaded()) build(); else { map.once('load', build); setTimeout(()=>{ if(!TL) build(); }, 4000); }
-  window.__rr = { V3, nearestAirport, packTrip, unpackTrip, serial, get TL(){return TL;}, get tNow(){return tNow;}, set tNow(v){tNow=v;}, play, pause, exportVideo, map, stateAt, get P(){return P;} };
+  window.__rr = { get P(){return P;}, countryOf, V3, nearestAirport, packTrip, unpackTrip, serial, get TL(){return TL;}, get tNow(){return tNow;}, set tNow(v){tNow=v;}, play, pause, exportVideo, map, stateAt, get P(){return P;} };
 })();
 }
 </script>

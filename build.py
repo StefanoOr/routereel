@@ -20,10 +20,14 @@ def airports_str(path):
     for a in L:
         c=a.get('iata_code') or ''
         if len(c)==3 and a.get('type') in ('large_airport','medium_airport') and a.get('scheduled_service') in ('yes',True):
-            out.append('%s,%.4f,%.4f,%s'%(c,float(a['latitude_deg']),float(a['longitude_deg']),'L' if a['type']=='large_airport' else 'M'))
+            out.append('%s,%.4f,%.4f,%s,%s'%(c,float(a['latitude_deg']),float(a['longitude_deg']),'L' if a['type']=='large_airport' else 'M',a.get('iso_country') or ''))
     return ';'.join(out)
 
+import base64 as _b64
+FLAGDIR=os.path.join(ROOT,'src','assets','')
 rep = {
+    '{{FLAGS_PNG}}':   _b64.b64encode(open(FLAGDIR+'flags.png','rb').read()).decode(),
+    '{{FLAGS_JSON}}':  open(FLAGDIR+'flags.json').read(),
     '{{AIRPORTS}}':     airports_str(os.path.join(NM, 'airports-json', 'data', 'airports.json')),
     '{{MAPLIBRE_CSS}}': rd(NM, 'maplibre-gl', 'dist', 'maplibre-gl.css'),
     '{{MAPLIBRE_JS}}':  rd(NM, 'maplibre-gl', 'dist', 'maplibre-gl.js'),
