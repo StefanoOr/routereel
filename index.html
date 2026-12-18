@@ -2341,7 +2341,7 @@ window.addEventListener('error', e => toast('Errore: ' + (e.message || e), 6000)
 const map = new maplibregl.Map({
   container:'map', style:STYLES[P.style].url, center:[12,42], zoom:4,
   interactive:false, attributionControl:false, pixelRatio:PR, fadeDuration:0,
-  preserveDrawingBuffer:true, canvasContextAttributes:{ preserveDrawingBuffer:true, antialias:true }, maxPitch:70,
+  preserveDrawingBuffer:true, canvasContextAttributes:{ preserveDrawingBuffer:true, antialias:true }, maxPitch:70, maxTileCacheSize:2000, cancelPendingTileRequestsWhileZooming:false, refreshExpiredTiles:false,
 });
 function firstSymbolId(){ const l=(map.getStyle().layers||[]).find(l=>l.type==='symbol'); return l&&l.id; }
 function applyTerrain(){ try{
@@ -2365,7 +2365,8 @@ function applyMapLabels(){
     if ((map.getLayoutProperty(l.id,'visibility') || 'visible') !== want) map.setLayoutProperty(l.id,'visibility',want);
   }
 }
-function setMapStyle(){ mapErr = 0; map.setStyle(STYLES[P.style].url, { diff:false }); }
+function setMapStyle(){ mapErr = 0; warmKey=''; lastCamKey=''; map.setStyle(STYLES[P.style].url, { diff:false }); }
+map.on('style.load', ()=>{ lastCamKey=''; });
 
 /* ===================== geometria ===================== */
 const rad = d => d*Math.PI/180;
@@ -2484,7 +2485,7 @@ async function build(){
     const air = MODES[L.mode].kind==='air';
     L.fit = camFit(L.coords, 13, 0, isChase()?cp:P.pitch);
     if (P.camera==='follow'){
-      const zin = clamp(14-L.fit.z, 0, air?1.4:.55);
+      const zin = air ? clamp(14-L.fit.z, 0, .8) : 0;
       L.camAt = p => ({ m:merc(pointAt(L,p).p), z:L.fit.z-.2+zin*(1-Math.sin(Math.PI*p)), pitch:P.pitch, bearing:0 });
     } else if (isChase()){
       const zc = air ? 0 : clamp(13.5-L.fit.z,0,.9);
@@ -2792,37 +2793,40 @@ function drawStop(s,a,i,age=9){
   if (P.labels) LABELS.push({ text:s.name||`Tappa ${i+1}`, sub:P.dates&&s.date?fmtDate(s.date):'', x, y:y-U*1.55, a: P.fx&&age<1.2 ? clamp((age-.08)/.3,0,1) : a, pr:i });
   ctx.restore();
 }
-let LABELS=[];
+let LABELS=[], SHOWN=new Set();
 function drawLabels(priority){
   const fs=U*.78, placed=[];
-  LABELS.sort((A,B)=>(B.pr===priority)-(A.pr===priority) || B.pr-A.pr);
+  LABELS.sort((A,B)=>(B.pr===priority)-(A.pr===priority) || SHOWN.has(B.pr)-SHOWN.has(A.pr) || B.pr-A.pr);
+  const now=new Set();
   for (const L of LABELS){
     setFont(650,fs); let w=ctx.measureText(L.text).width+fs*1.4; if (L.sub){ setFont(500,fs*.85); w+=ctx.measureText(L.sub).width+fs*.5; }
     const r={x:L.x-w/2-2,y:L.y-fs-2,w:w+4,h:fs*2+4};
     if (placed.some(q=>r.x<q.x+q.w && q.x<r.x+r.w && r.y<q.y+q.h && q.y<r.y+r.h)) continue;
     if (L.a<=0) continue;
-    placed.push(r); ctx.save(); ctx.globalAlpha=L.a; const e=smooth(L.a); ctx.translate(L.x,L.y+(1-e)*U*.7); ctx.scale(.75+.25*e,.75+.25*e);
+    placed.push(r); now.add(L.pr); ctx.save(); ctx.globalAlpha=L.a; const e=smooth(L.a); ctx.translate(L.x,L.y+(1-e)*U*.7); ctx.scale(.75+.25*e,.75+.25*e);
     pill(L.text,0,0,fs,'rgba(255,255,255,.97)','#15171c',null,L.sub); ctx.restore();
   }
-  LABELS=[];
+  LABELS=[]; SHOWN=now;
 }
 function drawGhost(s,a){ const [x,y]=proj([s.lon,s.lat]);
   ctx.save(); ctx.globalAlpha=.55*a; ctx.beginPath(); ctx.arc(x,y,U*.3,0,7); ctx.fillStyle='#fff'; ctx.fill();
   ctx.lineWidth=U*.12; ctx.strokeStyle=P.color; ctx.stroke(); ctx.restore(); }
 const V3size = k => ({plane:6.8,car:4.8,moto:4,bus:5.4,train:5.6,ship:5.6,bike:3.8,walk:3.6})[k]||4;
 let st_t = 0;
+function screenDir(L,p,w=.014){ // direzione sullo schermo mediata su un tratto, niente tremolii
+  const a=clamp(p-w,0,1), b=clamp(p+w,0,1), A=proj(pointAt(L,a===b?Math.max(0,b-2*w):a).p), B=proj(pointAt(L,b).p);
+  return [B[0]-A[0], B[1]-A[1]];
+}
 function drawVehicle(v){
   const m=MODES[v.L.mode], here=pointAt(v.L,v.p).p;
-  let f2=v.p+.003, back=false; if (f2>1){ f2=v.p-.003; back=true; }
-  const [x,y]=proj(here), [ax,ay]=proj(pointAt(v.L,f2).p);
-  let dx=ax-x, dy=ay-y; if (back){ dx=-dx; dy=-dy; }
+  const [x,y]=proj(here); const [dx,dy]=screenDir(v.L,v.p);
   if (P.icons==='3d' && V3.ok){
     const head=Math.atan2(dy,dx), sz=U*V3size(v.L.mode);
     let bank=0, lift=0;
     if (v.L.mode==='plane'){
-      const q=(f)=>{ const a=proj(pointAt(v.L,clamp(f,0,1)).p), b=proj(pointAt(v.L,clamp(f+.004,0,1)).p); return Math.atan2(b[1]-a[1],b[0]-a[0]); };
-      let dA=q(v.p+.02)-q(v.p-.02); if (dA>Math.PI) dA-=2*Math.PI; if (dA<-Math.PI) dA+=2*Math.PI;
-      bank=clamp(-dA*6,-.45,.45); lift=liftAt(v.L,v.p);
+      const q=(f)=>{ const d=screenDir(v.L,clamp(f,0,1),.02); return Math.atan2(d[1],d[0]); };
+      let dA=q(v.p+.05)-q(v.p-.05); if (dA>Math.PI) dA-=2*Math.PI; if (dA<-Math.PI) dA+=2*Math.PI;
+      bank=clamp(-dA*3,-.35,.35); lift=liftAt(v.L,v.p);
     }
     ctx.save(); ctx.globalAlpha=v.a;
     const sh=v.L.mode==='plane'?.22*(1-lift/(U*4)):.32, rw=sz*(v.L.mode==='plane'?.26:.3);
@@ -2971,7 +2975,7 @@ function render(t, sync){
 let lastTs = performance.now(), audioCtx = null, audioSrc = null;
 function frame(ts){
   const dt = Math.min(.1,(ts-lastTs)/1000); lastTs = ts;
-  if (!exporting){
+  if (!exporting && !warming){
     if (playing && TL){ tNow += dt; if (tNow >= TL.T){ tNow = TL.T; pause(); } updateTime(); }
     render(tNow, false);
   }
@@ -2981,7 +2985,22 @@ function fmtT(s){ s=Math.max(0,s); return `${Math.floor(s/60)}:${String(Math.flo
 function updateTime(){ const T=TL?TL.T:0; $('#tCur').textContent=fmtT(tNow); $('#tTot').textContent=fmtT(T);
   if (!scrubbing) $('#scrub').value = T ? Math.round(tNow/T*1000) : 0; }
 function setPlayIcon(){ $('#btnPlay').innerHTML = svgIcon(playing?'pause':'play'); }
-function play(){ if (!TL) return; if (tNow >= TL.T - .05) tNow = 0; playing = true; setPlayIcon(); startAudio(); }
+let warmKey='', warming=false;
+async function warmTiles(){
+  const key=JSON.stringify([P.style,P.format,P.globe,P.terrain,TL.T.toFixed(2),TL.legs.length]);
+  if (key===warmKey) return true;
+  warming=true; const N=Math.ceil(TL.T/0.6);
+  try{
+    for (let k=0;k<=N;k++){
+      const st=stateAt(Math.min(TL.T,k*0.6)); if (st.cam){ applyCam(st.cam); lastCamKey=''; }
+      map.redraw(); await tilesReady(900);
+      setBusy(`Preparo la mappa… ${Math.round(k/N*100)}%`);
+    }
+  } finally { warming=false; setBusy(''); }
+  warmKey=key; return true;
+}
+async function play(){ if (!TL || warming) return; if (tNow >= TL.T - .05) tNow = 0;
+  await warmTiles(); playing = true; lastTs = performance.now(); setPlayIcon(); startAudio(); }
 function pause(){ playing = false; setPlayIcon(); stopAudio(); }
 function startAudio(){ if (!music) return; try{
   audioCtx = audioCtx || new AudioContext(); audioCtx.resume();
