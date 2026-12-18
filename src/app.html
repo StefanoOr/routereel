@@ -146,40 +146,63 @@ h3:first-child{margin-top:2px}
 /* ---------- telefono e tablet ---------- */
 .mv{display:none}
 .ibtn:disabled{opacity:.3}
+#btnMore{display:none}
+.sheet{position:fixed;inset:0;z-index:150}
+.sheet[hidden]{display:none}
+.sheetbg{position:absolute;inset:0;background:rgba(15,17,22,.45)}
+.sheetbox{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:8px 10px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.2);max-height:80vh;overflow:auto}
+.grab{width:40px;height:5px;border-radius:5px;background:#d4d7de;margin:4px auto 10px}
+#sheetList button{display:flex;align-items:center;gap:14px;width:100%;border:0;background:none;padding:14px 12px;border-radius:12px;font:600 16px var(--font);color:var(--ink);text-align:left}
+#sheetList button:active{background:var(--soft)}
+#sheetList button svg.i{width:20px;height:20px;color:var(--mut)}
+#sheetList button.danger{color:#dc2626}#sheetList button.danger svg.i{color:#dc2626}
+#sheetList hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 @media (max-width:900px){
-  html,body{height:auto}
-  body{padding-bottom:env(safe-area-inset-bottom)}
-  .top{height:auto;flex-wrap:wrap;gap:6px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));position:sticky;top:0;z-index:30}
-  .brand{font-size:0;gap:0}
-  .ptitle,#btnUndo,#btnRedo{display:none}
-  .trips{flex:1 1 150px;min-width:150px;order:1}.trips select{max-width:none;width:100%}
-  .brand{order:0}
-  #btnExport{order:2}
-  #btnNewTrip,#btnDupTrip,#btnDelTrip,#btnInstall,#btnShare,#btnOpen,#btnSave{order:3}
-  .top .btn{padding:9px 10px}.top .btn .lbl{display:none}
-  .top .btn.primary .lbl{display:inline}
-  .sp{display:none}
+  #btnPv{display:grid!important}
+  html,body{height:auto;background:var(--bg)}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .top{height:auto;flex-wrap:nowrap;gap:6px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));position:sticky;top:0;z-index:30}
+  .brand{font-size:0;gap:0;flex:none}
+  .brand .logo{width:34px;height:34px}
+  .trips{flex:1 1 auto;min-width:0;height:38px}.trips select{max-width:none;width:100%;font-size:15px!important;font-weight:600}
+  .trips svg.i{display:none}
+  .ptitle,.sp,#btnNewTrip,#btnDupTrip,#btnDelTrip,#btnUndo,#btnRedo,#btnOpen,#btnInstall,#btnShare,#btnSave{display:none!important}
+  #btnMore{display:grid;width:38px;height:38px;flex:none}
+  #btnExport{flex:none;padding:9px 11px}#btnExport .lbl{display:none}
   .main{flex-direction:column;height:auto}
-  .preview{flex:none;order:-1;position:sticky;top:var(--topH,57px);z-index:20;height:min(60vh,560px);background:var(--bg);border-bottom:1px solid var(--line)}
+  .preview{flex:none;order:-1;position:sticky;top:var(--topH,54px);z-index:20;height:var(--pvH,46vh);background:var(--bg);border-bottom:1px solid var(--line);transition:height .2s}
+  body.pvBig .preview{--pvH:72vh}
   #viewport{min-height:0}
-  .player{height:50px;gap:8px;padding:0 10px}
+  .player{height:48px;gap:6px;padding:0 8px}
   .play{width:36px;height:36px}
-  .time{width:34px;font-size:11.5px}
-  #busy{min-width:0;font-size:11px}
+  .time{width:32px;font-size:11px}
+  #busy{display:none}
+  #btnPv{display:grid}
   .side{width:auto;border-right:0}
-  .tabs{position:sticky;top:calc(var(--topH,57px) + min(60vh,560px));z-index:10;background:var(--panel)}
-  .pane{overflow:visible;padding-bottom:40px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;background:#fff;border-top:1px solid var(--line);border-bottom:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(0,0,0,.06)}
+  .tabs button{flex-direction:column;gap:3px;font-size:11.5px;padding:7px 4px}
+  .tabs button svg.i{width:21px;height:21px}
+  .pane{overflow:visible;padding:14px 12px 30px}
+  h3{font-size:12.5px;margin-top:22px}
+  .row{flex-wrap:wrap;padding:12px 2px}
+  .row>div:first-child{flex:1 1 170px;min-width:0}
+  .row input[type=range]{flex:1 1 140px;width:auto}
+  .row .seg{width:100%!important}
+  .seg button{padding:11px 4px;font-size:13px}
+  .seg.c4 button{font-size:12px}
   .mv{display:grid}
   .grip{display:none}
-  .coords,.thumbs,.extra{margin-left:32px}
+  .stop{padding:10px 8px}
+  .coords,.thumbs,.extra{margin-left:30px}
+  .extra{flex-wrap:wrap}
   .leg{margin-left:11px;padding-left:10px;flex-wrap:wrap}
   .modes{flex-wrap:wrap}
-  .modes button{width:34px;height:32px}
-  .ibtn{width:34px;height:34px}
+  .modes button{width:36px;height:34px}
+  .ibtn{width:36px;height:36px}
+  .addrow{flex-direction:column}
   input,select,textarea,.sname,.snote,.siata,.textin{font-size:16px!important}
-  .row input[type=range]{width:120px}
   .card{width:calc(100vw - 32px)}
-  #toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
 @media (max-width:420px){ .srow{gap:4px} .num{width:22px;height:22px} .lay{padding:4px 5px} }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -201,6 +224,7 @@ h3:first-child{margin-top:2px}
   <button class="btn" id="btnInstall" hidden title="Installa RouteReel come app"><span data-ic="download"></span><span class="lbl">Installa app</span></button>
   <button class="btn" id="btnShare" title="Copia un link che apre questo viaggio (senza foto)"><span data-ic="share-2"></span><span class="lbl">Condividi</span></button>
   <button class="btn" id="btnSave"><span data-ic="save"></span><span class="lbl">Salva progetto</span></button>
+  <button class="ibtn" id="btnMore" title="Altre azioni"><span data-ic="ellipsis-vertical"></span></button>
   <button class="btn primary" id="btnExport"><span data-ic="download"></span><span class="lbl">Esporta video</span></button>
 </header>
 
@@ -220,7 +244,7 @@ h3:first-child{margin-top:2px}
         <button class="btn" id="btnTrack"><span data-ic="upload"></span>Importa GPX</button>
         <input type="file" id="fileTrack" accept=".gpx,.kml,.geojson,.json" hidden>
       </div>
-      <div class="hint">Scrivi un luogo e scegli tra i suggerimenti, incolla “lat, lon” oppure <b>clicca sulla mappa</b> per aggiungere una tappa. Puoi indicare la data di ogni tappa. Con <b>Scalo</b> una tappa diventa un cambio mezzo (es. Cagliari ✈ Milano 🚆 Mendrisio): sosta breve, senza foto né coriandoli. Scegli il mezzo per ogni tratta, trascina le tappe per riordinarle e aggiungi foto: compaiono all’arrivo. Con “Importa GPX” carichi un percorso registrato (GPX, KML o GeoJSON).</div>
+      <div class="hint">Scrivi un luogo e scegli tra i suggerimenti, incolla “lat, lon” oppure <b>fai doppio clic sulla mappa</b> per aggiungere una tappa (un clic singolo avvia o mette in pausa). Puoi indicare la data di ogni tappa. Con <b>Scalo</b> una tappa diventa un cambio mezzo (es. Cagliari ✈ Milano 🚆 Mendrisio): sosta breve, senza foto né coriandoli. Scegli il mezzo per ogni tratta, trascina le tappe per riordinarle e aggiungi foto: compaiono all’arrivo. Con “Importa GPX” carichi un percorso registrato (GPX, KML o GeoJSON).</div>
     </section>
 
     <section class="pane" id="tab-style" hidden>
@@ -333,11 +357,13 @@ h3:first-child{margin-top:2px}
       <input type="range" id="scrub" min="0" max="1000" value="0">
       <span class="time" id="tTot">0:00</span>
       <span id="busy"></span>
+      <button class="ibtn" id="btnPv" title="Anteprima più grande" style="display:none"><span data-ic="maximize-2"></span></button>
       <button class="ibtn" id="btnFull" title="Anteprima a schermo intero (F)"><span data-ic="maximize"></span></button>
     </div>
   </main>
 </div>
 
+<div class="sheet" id="sheet" hidden><div class="sheetbg"></div><div class="sheetbox"><div class="grab"></div><div id="sheetList"></div></div></div>
 <div class="modal" id="modal" hidden>
   <div class="card">
     <h2 id="mTitle">Esportazione video</h2>
@@ -1123,10 +1149,13 @@ function drawWrap(w){
 }
 function drawGuides(){
   const z=SAFE(); if (!z.bottom) return;
-  ctx.save(); ctx.fillStyle='rgba(255,40,100,.13)'; ctx.fillRect(0,0,cssW,z.top); ctx.fillRect(0,cssH-z.bottom,cssW,z.bottom); ctx.fillRect(cssW-z.right,cssH*.5,z.right,cssH*.5-z.bottom);
-  ctx.setLineDash([U*.3,U*.3]); ctx.strokeStyle='rgba(255,40,100,.55)'; ctx.lineWidth=1; ctx.strokeRect(.5,z.top,cssW-1,cssH-z.top-z.bottom);
-  ctx.fillStyle='rgba(160,0,50,.8)'; setFont(700,U*.55); ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText('Coperto da Instagram (solo anteprima)',cssW/2,cssH-z.bottom/2); ctx.restore();
+  ctx.save(); ctx.fillStyle='rgba(0,0,0,.16)'; ctx.fillRect(0,0,cssW,z.top); ctx.fillRect(0,cssH-z.bottom,cssW,z.bottom);
+  ctx.setLineDash([U*.35,U*.3]); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(0,z.top); ctx.lineTo(cssW,z.top); ctx.moveTo(0,cssH-z.bottom); ctx.lineTo(cssW,cssH-z.bottom); ctx.stroke();
+  ctx.setLineDash([]); const txt='Zona coperta da Instagram · solo anteprima'; setFont(650,U*.55);
+  const w=ctx.measureText(txt).width+U*1.2, h=U*1.25, x=(cssW-w)/2, y=cssH-z.bottom+U*.6;
+  ctx.fillStyle='rgba(20,22,28,.72)'; rr(x,y,w,h,h/2); ctx.fill(); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,cssW/2,y+h/2+U*.02);
+  ctx.restore();
 }
 function drawOverlay(st){
   st_t = st.t || 0;
@@ -1332,7 +1361,8 @@ async function reverseName(lat,lon){
   try{ const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=it&lat=${lat}&lon=${lon}`)).json();
     const a=j.address||{}; return j.name || a.city || a.town || a.village || a.municipality || a.county || a.state || ''; }catch(e){ return ''; }
 }
-out.addEventListener('click', async e=>{
+out.addEventListener('click', e=>{ if (exporting) return; clearTimeout(out._ct); out._ct=setTimeout(()=>{ playing?pause():play(); },250); });
+out.addEventListener('dblclick', async e=>{ clearTimeout(out._ct);
   if (exporting || matchMedia('(max-width:900px)').matches) return; if (playing) pause();
   const r=out.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*cssW, y=(e.clientY-r.top)/r.height*cssH;
   const ll=map.unproject([x,y]); if (!ll || !isFinite(ll.lat)) return;
@@ -1601,6 +1631,17 @@ async function exportVideo(){
   if (ok) toast('✅ Video salvato nella cartella Download.', 5000);
 }
 $('#btnExport').onclick=exportVideo;
+const SHEET=[['btnNewTrip','plus','Nuovo viaggio'],['btnDupTrip','copy','Duplica viaggio'],['btnShare','share-2','Condividi link'],['btnSave','save','Salva progetto su file'],['btnOpen','folder-open','Apri progetto da file'],['btnInstall','download','Installa come app'],'-',['btnUndo','undo-2','Annulla'],['btnRedo','redo-2','Ripeti'],'-',['btnDelTrip','trash-2','Elimina questo viaggio','danger']];
+function openSheet(){
+  $('#sheetList').innerHTML=SHEET.map(x=>{ if (x==='-') return '<hr>'; const [id,ic,l,cls]=x, b=$('#'+id);
+    if (!b || b.hidden || b.disabled) return ''; return `<button data-for="${id}" class="${cls||''}">${svgIcon(ic)}${l}</button>`; }).join('');
+  $$('#sheetList button').forEach(b=>b.onclick=()=>{ closeSheet(); setTimeout(()=>$('#'+b.dataset.for).click(),60); });
+  $('#sheet').hidden=false;
+}
+function closeSheet(){ $('#sheet').hidden=true; }
+$('#btnMore').onclick=openSheet; $('.sheetbg').onclick=closeSheet;
+$('#btnPv').onclick=()=>{ document.body.classList.toggle('pvBig'); $('#btnPv').innerHTML=svgIcon(document.body.classList.contains('pvBig')?'minimize-2':'maximize-2'); setTimeout(fitStage,230); };
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{ if (matchMedia('(max-width:900px)').matches) window.scrollTo({top:0,behavior:'smooth'}); }));
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
 let installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; $('#btnInstall').hidden=false; });
