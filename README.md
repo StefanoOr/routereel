@@ -1,0 +1,36 @@
+# RouteReel 🗺️✈️
+
+Crea **video animati dei tuoi viaggi su mappa**, in stile reel: l'aereo, il treno o l'auto percorrono le tratte, con foto alle tappe, riepilogo finale ed export in **MP4** fino a 4K.
+
+Tutto sta in **un solo file HTML** (`index.html`): nessuna installazione, nessun server.
+
+## Come si usa
+1. Scarica `index.html` e aprilo con **Chrome** o **Edge** (serve internet per mappa, ricerca luoghi e percorsi).
+2. Scegli un viaggio dal menu **I miei viaggi** oppure creane uno nuovo.
+3. Aggiungi le tappe (ricerca, coordinate o clic sulla mappa) e il mezzo per ogni tratta.
+4. Premi ▶ per l'anteprima, poi **Esporta video**.
+
+## Funzioni principali
+- 8 mezzi con **modelli 3D** (aereo, auto, moto, bus, treno, nave, bici, a piedi) o icone piatte
+- Percorsi stradali reali (OSRM), voli su arco o rotta di cerchio massimo, **scali**
+- Import tracce **GPX / KML / GeoJSON**
+- 6 stili di mappa, **vista globo**, **rilievi 3D**, 6 **stili pronti**
+- Camera *Segue*, *Inseguimento 3D* o *Inquadra*, inclinazione 3D
+- Foto per tappa, date, contatore km, riepilogo con km e tratte per mezzo
+- Effetti: scia luminosa, scie dell'aereo, coriandoli all'arrivo
+- Durata automatica (più tratte = ritmo più veloce) o fissa 15/30/60 s
+- Export MP4 (WebCodecs) 720p–4K, 30/60 fps, con musica; copertina PNG
+- Più viaggi salvati nel browser, annulla/ripeti, salvataggio progetto su file
+
+## Sviluppo
+Il sorgente è `src/app.html`; le librerie vengono incluse nel file finale da `build.py`.
+
+```bash
+npm install
+python3 build.py   # rigenera index.html
+```
+
+## Crediti
+Mappe © [OpenStreetMap](https://www.openstreetmap.org/copyright), [CARTO](https://carto.com/attributions), [OpenFreeMap](https://openfreemap.org), Esri.
+Ricerca luoghi: Nominatim. Percorsi: OSRM / FOSSGIS.
+Librerie: MapLibre GL (BSD-3), three.js (MIT), mp4-muxer (MIT), Lucide (ISC).

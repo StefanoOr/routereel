@@ -1,0 +1,13 @@
+{
+  "name": "routereel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Video animati dei tuoi viaggi su mappa, in un solo file HTML",
+  "scripts": { "build": "python3 build.py" },
+  "devDependencies": {
+    "lucide-static": "1.94.0",
+    "maplibre-gl": "5.24.2",
+    "mp4-muxer": "5.2.2",
+    "three": "0.149.0"
+  }
+}
