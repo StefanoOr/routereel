@@ -31,6 +31,13 @@ L'app si apre anche offline; mappa, ricerca luoghi e percorsi richiedono interne
 - Export MP4 (WebCodecs) 720p–4K, 30/60 fps, con musica; copertina PNG
 - Più viaggi salvati nel browser, annulla/ripeti, salvataggio progetto su file
 
+## Pronto per Instagram
+- **Zone sicure dei Reel**: titoli, etichette e riepilogo restano fuori da didascalia e pulsanti (in anteprima puoi vedere le zone coperte)
+- **Statistiche stile Wrapped**: km con contatore animato, mezzi usati, tratta più lunga, città più visitata
+- **Domanda finale** per invitare a commentare (es. "Dove vado nel 2027? ✈️")
+- **Sfumatura Instagram** sul percorso e stile pronto **Insta**
+- Export 1080×1920 H.264, l'audio AAC (Chrome/Edge su Windows e Mac) è quello accettato da Instagram
+
 ## Sviluppo
 Il sorgente è `src/app.html`; le librerie vengono incluse nel file finale da `build.py`.
 

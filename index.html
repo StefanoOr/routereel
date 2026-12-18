@@ -246,6 +246,7 @@ h3:first-child{margin-top:2px}
         <button data-k="line" data-v="dash">Tratteggiata</button>
       </div>
       <div class="row"><label>Spessore</label><input type="range" data-k="lineW" min="0.6" max="2" step="0.1"><span class="val" data-v-of="lineW"></span></div>
+      <div class="row"><div><label>Sfumatura Instagram</label><small>Percorso con i colori di Instagram</small></div><label class="sw2"><input type="checkbox" data-k="grad"><span></span></label></div>
       <div class="row"><div><label>Effetti</label><small>Scia luminosa, scie dell’aereo, coriandoli all’arrivo</small></div><label class="sw2"><input type="checkbox" data-k="fx"><span></span></label></div>
       <div class="row"><div><label>Percorso in anticipo</label><small>Mostra tutto il tragitto in trasparenza</small></div><label class="sw2"><input type="checkbox" data-k="ghost"><span></span></label></div>
       <h3>Tappe</h3>
@@ -272,6 +273,11 @@ h3:first-child{margin-top:2px}
       <input class="textin" data-k="subtitle" placeholder="Sottotitolo (es. date del viaggio)">
       <div class="row"><div><label>Intro con titolo</label></div><label class="sw2"><input type="checkbox" data-k="intro"><span></span></label></div>
       <div class="row"><div><label>Riepilogo finale</label><small>Tappe, km totali e km per mezzo</small></div><label class="sw2"><input type="checkbox" data-k="summary"><span></span></label></div>
+      <h3>Instagram</h3>
+      <div class="row"><div><label>Zone sicure dei Reel</label><small>Testi lontani da didascalia e pulsanti (formato 9:16)</small></div><label class="sw2"><input type="checkbox" data-k="safe"><span></span></label></div>
+      <div class="row"><div><label>Mostra zone coperte</label><small>Solo in anteprima, non finiscono nel video</small></div><label class="sw2"><input type="checkbox" data-k="guides"><span></span></label></div>
+      <div class="row"><div><label>Statistiche stile Wrapped</label><small>Km, mezzi, tratta più lunga e città preferita prima del riepilogo</small></div><label class="sw2"><input type="checkbox" data-k="wrapped"><span></span></label></div>
+      <div class="row" style="display:block"><label>Domanda finale</label><small style="margin-bottom:6px">Invita a commentare, es. “Dove vado nel 2027? ✈️”</small><input class="textin" data-k="outro" maxlength="60" placeholder="Dove vado nel 2027? ✈️"></div>
       <h3>Formato</h3>
       <div class="seg c4">
         <button data-k="format" data-v="9:16"><span class="fmt" style="width:12px;height:21px"></span>9:16</button>
@@ -2359,10 +2365,12 @@ const THEMES = {
   night:   { n:'Notte',     c:['#0e0e0e','#ffb000','#262626'], p:{ style:'dark', color:'#ffb000', line:'auto', font:'poppins', camera:'follow', pitch:30, globe:false, terrain:false, hideMapLabels:false, marker:'dot', ghost:false, fx:true } },
   cinema:  { n:'Cinema',    c:['#1f3b52','#ffffff','#55693f'], p:{ style:'satellite', color:'#ffffff', line:'solid', font:'playfair', camera:'chase', pitch:55, globe:false, terrain:false, hideMapLabels:false, marker:'dot', ghost:false, fx:true } },
   pastel:  { n:'Pastello',  c:['#f6efd9','#ec4899','#8fc1e3'], p:{ style:'bright', color:'#ec4899', line:'dash', font:'caveat', camera:'follow', pitch:0, globe:false, terrain:false, hideMapLabels:false, marker:'num', ghost:false, fx:true } },
+  insta:   { n:'Insta',     c:['#962fbf','#d62976','#fa7e1e'], p:{ style:'dark', color:'#d62976', grad:true, line:'solid', font:'montserrat', camera:'follow', pitch:0, globe:false, terrain:false, hideMapLabels:true, marker:'dot', ghost:false, fx:true, safe:true, wrapped:true, format:'9:16' } },
   globe:   { n:'Globo',     c:['#05070d','#0ea5e9','#1c2a4a'], p:{ style:'dark', color:'#0ea5e9', line:'auto', font:'montserrat', camera:'follow', pitch:0, globe:true, terrain:false, hideMapLabels:false, marker:'dot', ghost:false, fx:true } },
 };
 function applyTheme(k){
-  const prev={...P}; Object.assign(P, THEMES[k].p);
+  const prev={...P}; Object.assign(P, {grad:false}, THEMES[k].p);
+  if (prev.format!==P.format) setFormat();
   if (prev.style!==P.style) setMapStyle(); else { applyProjection(); applyTerrain(); applyMapLabels(); }
   onSetting('color'); syncUI(); scheduleBuild(0); toast('Stile “'+THEMES[k].n+'” applicato');
 }
@@ -2383,7 +2391,7 @@ const PREVIEW_PR = IS_MOBILE ? 1.25 : Math.min(2, Math.max(1.25, devicePixelRati
 
 const DEFAULTS = {
   title:'Il mio viaggio', subtitle:'Dicembre 2026', style:'voyager', color:'#ff4d2e', line:'auto', lineW:1,
-  icons:'3d', fx:true, iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
+  icons:'3d', fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
   intro:true, summary:true, format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
 };
 let P = JSON.parse(JSON.stringify(DEFAULTS));
@@ -2470,7 +2478,8 @@ function boundsOf(list){ let w=180,s=90,e=-180,n=-90;
   if (e-w<1e-4){ w-=.01; e+=.01; } if (n-s<1e-4){ s-=.01; n+=.01; } return [[w,s],[e,n]]; }
 const merc = ll => { const m=maplibregl.MercatorCoordinate.fromLngLat(ll); return {x:m.x,y:m.y}; };
 const unmerc = m => new maplibregl.MercatorCoordinate(m.x,m.y).toLngLat();
-const fmtDist = km => P.units==='mi' ? Math.round(km*0.621371).toLocaleString('it-IT')+' mi' : Math.round(km).toLocaleString('it-IT')+' km';
+const fmtN = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const fmtDist = km => P.units==='mi' ? fmtN(km*0.621371)+' mi' : fmtN(km)+' km';
 const lerp = (a,b,t) => a+(b-a)*t, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth = t => t*t*(3-2*t), easeTravel = t => (1-Math.cos(Math.PI*t))/2;
 
@@ -2502,7 +2511,8 @@ async function buildPath(s, t){
 
 /* ===================== timeline ===================== */
 let TL = null, buildTok = 0, tNow = 0, playing = false, exporting = false;
-const pad = () => ({ top:U*(P.banner||P.odometer?7.5:4), bottom:U*(P.legLabel?6:3.5), left:U*3, right:U*3 });
+const SAFE = () => (P.safe && P.format==='9:16') ? { top:cssH*.075, bottom:cssH*.2, right:cssW*.15 } : { top:0, bottom:0, right:0 };
+const pad = () => { const z=SAFE(); return { top:U*(P.banner||P.odometer?7.5:4)+z.top, bottom:U*(P.legLabel?6:3.5)+z.bottom, left:U*3, right:U*3 }; };
 const isChase = () => P.camera==='chase';
 const camPitch = () => isChase() ? Math.max(P.pitch,50) : P.pitch;
 function camFit(coords, maxZoom, extraBottom=0, pitch=P.pitch){
@@ -2558,6 +2568,22 @@ async function build(){
       L.camAt = p => ({ m:merc(pointAt(L,p).p), z:L.fit.z+.15+zc+(air?.9*(1-Math.sin(Math.PI*p)):0), pitch:cp, bearing:legHeading(L,p) });
     } else L.camAt = () => L.fit;
   }
+  const wrapStats = () => {
+    const NM={plane:['volo','voli'],train:['treno','treni'],car:['in auto','in auto'],moto:['in moto','in moto'],bus:['in bus','in bus'],ship:['traversata','traversate'],bike:['in bici','in bici'],walk:['a piedi','a piedi']};
+    const cnt={}; legs.forEach(L=>cnt[L.mode]=(cnt[L.mode]||0)+1);
+    const km=legs.reduce((a,L)=>a+L.km,0), long=legs.reduce((a,L)=>L.km>a.km?L:a,legs[0]);
+    const home=valid[0].name, vis={}; legs.forEach((L,i)=>{ const s=L.to; if ((s.layover&&i<legs.length-1) || s.name===home) return; vis[s.name]=(vis[s.name]||0)+1; });
+    const top=Object.entries(vis).sort((a,b)=>b[1]-a[1])[0];
+    const places=new Set(valid.filter((v,i)=>!(v.layover&&i>0&&i<valid.length-1)).map(v=>v.lat.toFixed(2)+','+v.lon.toFixed(2))).size;
+    const list=[
+      { kind:'km', kick:'Ho percorso', val:km, sub:`in ${legs.length} tratte` },
+      { kind:'modes', kick:'Viaggiando con', modes:Object.entries(cnt), sub:Object.entries(cnt).map(([m,n])=>`${n} ${NM[m][n===1?0:1]}`).join(' · ') },
+      { kind:'text', kick:'La tratta più lunga', big:`${long.from.name} → ${long.to.name}`, sub:fmtDist(long.km), mode:long.mode },
+    ];
+    if (top && top[1]>=2) list.push({ kind:'text', kick:'La città più visitata', big:top[0], sub:`${top[1]} volte` });
+    list.push({ kind:'text', kick:'In totale', big:`${places} ${places===1?'luogo':'luoghi'}`, sub: P.dates&&valid.some(v=>v.date) ? '' : (subtitleText()||'') });
+    return { list };
+  };
   const make = f => {
     const D = { intro:P.intro?2.3:.7, arrive:.3, photo:+P.photoDur, summary:P.summary?4:1.2 };
     const segs=[], photos=[], pulses=[]; let t=0, flex=0;
@@ -2587,8 +2613,12 @@ async function build(){
     });
     const outroCam = P.summary ? camFit(all, 11, U*10) : overview;
     if (legs.length) move(prev, outroCam); else hold(.4,outroCam);
+    const slides=[];
+    if (P.wrapped && P.summary && legs.length>=2){ const W=wrapStats(); const t0=t;
+      for (const k of W.list){ slides.push({t0:t,t1:t+1.75,...k}); hold(1.75,outroCam); }
+      slides.T0=t0; slides.T1=t; }
     const sumT0 = t; hold(D.summary, outroCam);
-    return { D, segs, photos, pulses, T:t, sumT0, flex };
+    return { D, segs, photos, pulses, T:t, sumT0, flex, slides };
   };
   let R = make(1);
   // Auto: più tratte = ritmo più veloce (durata cresce lentamente con il numero di tratte)
@@ -2627,6 +2657,9 @@ function stateAt(t){
   st.pulses = TL.pulses.filter(p=>t>=p.t && t<p.t+1).map(p=>({ s:p.s, u:(t-p.t) }));
   st.intro = P.intro ? clamp((TL.D.intro-t)/.6,0,1) : 0;
   st.sum = P.summary ? clamp((t-TL.sumT0)/.7,0,1) : 0;
+  if (TL.slides && TL.slides.length && t>=TL.slides.T0-.35 && t<TL.slides.T1+.45){
+    const sl=TL.slides.find(x=>t>=x.t0&&t<x.t1); st.wrap={ bg:Math.min(clamp((t-(TL.slides.T0-.35))/.35,0,1), clamp((TL.slides.T1+.45-t)/.45,0,1)), sl, u:sl?(t-sl.t0):0 };
+  }
   st.banner = P.banner ? Math.min(1-st.intro, 1-st.sum) : 0;
   st.odo = P.odometer && TL.legs.length ? Math.min(1-st.intro, 1-st.sum) : 0;
   return st;
@@ -2795,6 +2828,12 @@ function subtitleText(){ if (P.subtitle) return P.subtitle; if (!P.dates) return
   return `${fmtDate(ds[0])} – ${fmtDate(ds[ds.length-1],{day:'numeric',month:'short',year:'numeric'})}`; }
 function lineStyleFor(mode){ if (P.line==='solid') return 'solid'; if (P.line==='dash') return 'dash';
   const k=MODES[mode].kind; return k==='air'?'dash':k==='sea'||k==='foot'?'dot':'solid'; }
+const IG=['#feda75','#fa7e1e','#d62976','#962fbf','#4f5bd5'];
+function lineColor(L){
+  if (!P.grad) return P.color;
+  const a=proj(L.coords[0]), b=proj(L.coords[L.coords.length-1]); if (Math.hypot(b[0]-a[0],b[1]-a[1])<2) return IG[2];
+  const g=ctx.createLinearGradient(a[0],a[1],b[0],b[1]); IG.forEach((c,i)=>g.addColorStop(i/(IG.length-1),c)); return g;
+}
 function drawRoute(L,p){
   const end=pointAt(L,p), pts=[]; for(let i=0;i<=end.i;i++) pts.push(proj(L.coords[i])); pts.push(proj(end.p));
   const w=U*.3*P.lineW, ls=lineStyleFor(L.mode);
@@ -2802,10 +2841,10 @@ function drawRoute(L,p){
   pts.forEach((q,i)=> i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
   if (ls==='solid'){
     ctx.lineWidth=w*1.9; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.shadowColor='rgba(0,0,0,.28)'; ctx.shadowBlur=U*.35; ctx.stroke();
-    ctx.shadowBlur=0; ctx.lineWidth=w; ctx.strokeStyle=P.color; ctx.stroke();
+    ctx.shadowBlur=0; ctx.lineWidth=w; ctx.strokeStyle=lineColor(L); ctx.stroke();
   } else {
     ctx.setLineDash(ls==='dash'?[U*.75,U*.55]:[.01,U*.6]); ctx.lineWidth=ls==='dot'?w*1.25:w;
-    ctx.strokeStyle=P.color; ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=U*.3; ctx.stroke();
+    ctx.strokeStyle=lineColor(L); ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=U*.3; ctx.stroke();
   }
   ctx.restore();
   if (P.fx && p>0 && p<1){
@@ -2952,7 +2991,7 @@ function drawPhoto(ph){
   }
   // didascalia: nome tappa + frase
   const W=Math.min(cssW-U*2.4,U*22), fs=U*.85; ctx.save(); setFont(500,fs); const lines=ph.note?wrapLines(ph.note,W-U*2,3):[];
-  const H=U*2.3+lines.length*fs*1.35+(lines.length?U*.3:0), x=(cssW-W)/2, y=n ? Math.min(cssH-H-U*5.2, cssH/2+base*(n===1?.47:.45)) : cssH-H-U*5.2;
+  const H=U*2.3+lines.length*fs*1.35+(lines.length?U*.3:0), x=(cssW-W)/2, y=n ? Math.min(cssH-H-U*5.2-SAFE().bottom*.6, cssH/2+base*(n===1?.47:.45)) : cssH-H-U*5.2-SAFE().bottom*.6;
   ctx.globalAlpha=a; ctx.translate(0,(1-smooth(a))*U);
   ctx.fillStyle='rgba(255,255,255,.97)'; ctx.shadowColor='rgba(0,0,0,.28)'; ctx.shadowBlur=U; ctx.shadowOffsetY=U*.25; rr(x,y,W,H,U*.9); ctx.fill();
   ctx.shadowColor='transparent'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
@@ -2963,9 +3002,9 @@ function drawPhoto(ph){
 }
 function drawBanner(a){
   const t=P.title; if (!t) return;
-  ctx.save(); ctx.globalAlpha=a;
-  const g=ctx.createLinearGradient(0,0,0,U*6.5); g.addColorStop(0,'rgba(0,0,0,.5)'); g.addColorStop(1,'rgba(0,0,0,0)');
-  ctx.fillStyle=g; ctx.fillRect(0,0,cssW,U*6.5);
+  ctx.save(); ctx.globalAlpha=a; const zt=SAFE().top;
+  const g=ctx.createLinearGradient(0,0,0,U*6.5+zt); g.addColorStop(0,'rgba(0,0,0,.5)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,cssW,U*6.5+zt); ctx.translate(0,zt);
   ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.shadowColor='rgba(0,0,0,.45)'; ctx.shadowBlur=U*.4;
   const maxW=cssW-U*(P.odometer?11:3);
   fitFontT(t,800,U*1.35,maxW); ctx.fillText(t,U*1.4,U*2.5);
@@ -2974,7 +3013,7 @@ function drawBanner(a){
 }
 function drawOdo(a,km){
   ctx.save(); ctx.globalAlpha=a; const txt=fmtDist(km);
-  setFont(750,U*.9); const w=Math.max(ctx.measureText(txt).width, U*3.4)+U*1.6, h=U*1.9, x=cssW-U*1.2-w, y=U*1.15;
+  setFont(750,U*.9); const w=Math.max(ctx.measureText(txt).width, U*3.4)+U*1.6, h=U*1.9, x=cssW-U*1.2-w, y=U*1.15+SAFE().top;
   ctx.fillStyle='rgba(255,255,255,.96)'; ctx.shadowColor='rgba(0,0,0,.25)'; ctx.shadowBlur=U*.6; rr(x,y,w,h,h/2); ctx.fill();
   ctx.shadowColor='transparent'; ctx.fillStyle='#15171c'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,x+w/2,y+h/2+U*.03);
   ctx.restore();
@@ -2992,15 +3031,17 @@ function drawIntro(a){
 }
 function drawSummary(a){
   ctx.save(); ctx.globalAlpha=a;
-  const W=Math.min(cssW-U*2.4, U*24), entries=Object.entries(TL.byMode), H=U*(entries.length?11:6.6);
-  const x=(cssW-W)/2, y=cssH-H-U*1.6-(1-smooth(a))*U*2;
+  const W=Math.min(cssW-U*2.4, U*24), entries=Object.entries(TL.byMode), oq=(P.outro||'').trim(), H=U*(entries.length?11:6.6)+(oq?U*2:0);
+  const cu=smooth(clamp((st_t-TL.sumT0)/1.2,0,1));
+  const x=(cssW-W)/2, y=cssH-H-Math.max(U*1.6,SAFE().bottom)-(1-smooth(a))*U*2;
   ctx.fillStyle='rgba(255,255,255,.98)'; ctx.shadowColor='rgba(0,0,0,.3)'; ctx.shadowBlur=U*1.2; ctx.shadowOffsetY=U*.3; rr(x,y,W,H,U*1.1); ctx.fill();
   ctx.shadowColor='transparent'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillStyle='#15171c';
   fitFontT(P.title,850,U*1.45,W-U*2.4); ctx.fillText(P.title,x+U*1.2,y+U*2.4);
   const sub=subtitleText(); ctx.fillStyle='#6b7280'; fitFont(sub,500,U*.8,W-U*2.4); ctx.fillText(sub,x+U*1.2,y+U*3.6);
   const nLay=TL.valid.filter((v,i)=>v.layover&&i>0&&i<TL.valid.length-1).length;
   const places=new Set(TL.valid.filter((v,i)=>!(v.layover&&i>0&&i<TL.valid.length-1)).map(v=>v.lat.toFixed(2)+','+v.lon.toFixed(2))).size;
-  const stats=[[places,places===1?'luogo':'luoghi'],[fmtDist(TL.km).split(' ')[0],P.units==='mi'?'mi':'km']]; if (TL.days) stats.push([TL.days,'giorni']);
+  const kmv=fmtN((P.units==='mi'?TL.km*0.621371:TL.km)*cu);
+  const stats=[[Math.round(places*cu),places===1?'luogo':'luoghi'],[kmv,P.units==='mi'?'mi':'km']]; if (TL.days) stats.push([Math.round(TL.days*cu),'giorni']);
   let sx=x+U*1.2;
   for (const [v,l] of stats){ ctx.fillStyle=P.color==='#ffffff'?'#15171c':P.color; setFont(850,U*1.7); ctx.fillText(v,sx,y+U*6);
     const vw=ctx.measureText(String(v)).width; ctx.fillStyle='#6b7280'; setFont(600,U*.8); ctx.fillText(l,sx+vw+U*.35,y+U*6); sx+=vw+ctx.measureText(l).width+U*1.6; }
@@ -3018,7 +3059,43 @@ function drawSummary(a){
       if (ex>x+W-U*4) break;
     }
   }
+  if (oq){ ctx.fillStyle=P.color==='#ffffff'?'#15171c':P.color; fitFontT(oq,800,U*1.1,W-U*2.4); ctx.fillText(oq,x+U*1.2,y+H-U*.95); }
   ctx.restore();
+}
+function drawWrap(w){
+  ctx.save(); ctx.globalAlpha=w.bg;
+  const g=ctx.createLinearGradient(0,0,cssW,cssH);
+  if (P.grad){ g.addColorStop(0,'#962fbf'); g.addColorStop(.5,'#d62976'); g.addColorStop(1,'#fa7e1e'); }
+  else { g.addColorStop(0,P.color==='#ffffff'?'#334155':P.color); g.addColorStop(1,'#0b0f1a'); }
+  ctx.fillStyle=g; ctx.fillRect(0,0,cssW,cssH);
+  // cerchi decorativi
+  ctx.globalAlpha=w.bg*.12; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cssW*.85,cssH*.18,U*7,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(cssW*.1,cssH*.85,U*9,0,7); ctx.fill();
+  const sl=w.sl; if (!sl){ ctx.restore(); return; }
+  const d=sl.t1-sl.t0, a=Math.min(clamp(w.u/.3,0,1), clamp((d-w.u)/.25,0,1)), e=smooth(clamp(w.u/.45,0,1));
+  const cy=cssH*.47; ctx.globalAlpha=w.bg*a; ctx.translate(0,(1-e)*U*2.5 - (w.u>d-.25 ? (1-clamp((d-w.u)/.25,0,1))*U*2 : 0));
+  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.shadowColor='rgba(0,0,0,.25)'; ctx.shadowBlur=U*.5;
+  ctx.globalAlpha=w.bg*a*.85; fitFont(sl.kick,600,U*1.15,cssW*.85); ctx.fillText(sl.kick,cssW/2,cy-U*3.6); ctx.globalAlpha=w.bg*a;
+  if (sl.kind==='km'){
+    const v=sl.val*smooth(clamp(w.u/.9,0,1)), txt=fmtDist(v);
+    fitFontT(txt,900,U*4,cssW*.9); ctx.fillText(txt,cssW/2,cy);
+  } else if (sl.kind==='modes'){
+    const n=sl.modes.length, r=U*1.6, gap=U*1.2, tw=n*2*r+(n-1)*gap; let x=cssW/2-tw/2+r;
+    sl.modes.forEach(([m,c],k)=>{ const ek=smooth(clamp((w.u-k*.12)/.35,0,1)); ctx.save(); ctx.translate(x,cy-U*.4); ctx.scale(ek,ek);
+      ctx.fillStyle='rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fill();
+      if (iconImg[m]) ctx.drawImage(iconImg[m],-r*.6,-r*.6,r*1.2,r*1.2);
+      ctx.fillStyle='#fff'; fitFontT(String(c),900,U*1.5,r*2); ctx.fillText(String(c),0,r+U*1.1); ctx.restore(); x+=2*r+gap; });
+  } else {
+    fitFontT(sl.big,900,U*2.6,cssW*.88); ctx.fillText(sl.big,cssW/2,cy);
+  }
+  if (sl.sub){ ctx.globalAlpha=w.bg*a*.92; fitFont(sl.sub,650,U*1.2,cssW*.86); ctx.fillText(sl.sub,cssW/2,cy+U*(sl.kind==='modes'?4.2:2.9)); }
+  ctx.restore();
+}
+function drawGuides(){
+  const z=SAFE(); if (!z.bottom) return;
+  ctx.save(); ctx.fillStyle='rgba(255,40,100,.13)'; ctx.fillRect(0,0,cssW,z.top); ctx.fillRect(0,cssH-z.bottom,cssW,z.bottom); ctx.fillRect(cssW-z.right,cssH*.5,z.right,cssH*.5-z.bottom);
+  ctx.setLineDash([U*.3,U*.3]); ctx.strokeStyle='rgba(255,40,100,.55)'; ctx.lineWidth=1; ctx.strokeRect(.5,z.top,cssW-1,cssH-z.top-z.bottom);
+  ctx.fillStyle='rgba(160,0,50,.8)'; setFont(700,U*.55); ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('Coperto da Instagram (solo anteprima)',cssW/2,cssH-z.bottom/2); ctx.restore();
 }
 function drawOverlay(st){
   st_t = st.t || 0;
@@ -3043,13 +3120,15 @@ function drawOverlay(st){
     if (st.odo>0) drawOdo(st.odo, st.km);
     if (st.label && st.label.a>0){ const L=st.label.L; ctx.save(); ctx.globalAlpha=st.label.a;
       const ia=L.mode==='plane'&&P.iata?[iataOf(L.from),iataOf(L.to)]:null;
-      pill(ia&&ia[0]&&ia[1] ? `${ia[0]} → ${ia[1]}  ·  ${L.from.name} → ${L.to.name}  ·  ${fmtDist(L.km)}` : `${L.from.name} → ${L.to.name}  ·  ${fmtDist(L.km)}`, cssW/2, cssH-U*3.3, U*.9, 'rgba(255,255,255,.97)', '#15171c', L.mode); ctx.restore(); }
+      pill(ia&&ia[0]&&ia[1] ? `${ia[0]} → ${ia[1]}  ·  ${L.from.name} → ${L.to.name}  ·  ${fmtDist(L.km)}` : `${L.from.name} → ${L.to.name}  ·  ${fmtDist(L.km)}`, cssW/2, cssH-Math.max(U*3.3,SAFE().bottom+U*1.4), U*.9, 'rgba(255,255,255,.97)', '#15171c', L.mode); ctx.restore(); }
     if (st.photo) drawPhoto(st.photo);
     if (st.intro>0) drawIntro(st.intro);
+    if (st.wrap) drawWrap(st.wrap);
     if (st.sum>0) drawSummary(st.sum);
   }
+  if (P.guides && !exporting) drawGuides();
   if (P.handle && TL){ ctx.save(); setFont(700,U*.8); ctx.textAlign='left'; ctx.textBaseline='bottom'; ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=U*.4; ctx.globalAlpha=.92;
-    ctx.fillText(P.handle,U*1.2,cssH-U*(st&&st.sum>0?.9:1.1)); ctx.restore(); }
+    ctx.fillText(P.handle,U*1.2,cssH-Math.max(U*(st&&st.sum>0?.9:1.1),SAFE().bottom*.55)); ctx.restore(); }
   ctx.save(); setFont(500,U*.45); ctx.textAlign='right'; ctx.textBaseline='bottom';
   ctx.fillStyle=STYLES[P.style].dark?'rgba(255,255,255,.65)':'rgba(0,0,0,.5)'; ctx.fillText(STYLES[P.style].a,cssW-U*.5,cssH-U*.35); ctx.restore();
 }
@@ -3264,7 +3343,7 @@ $('#fileTrack').onchange=async e=>{
 };
 
 /* ===================== UI: impostazioni ===================== */
-const REBUILD = new Set(['photoLayout','dates','duration','terrain','globe','camera','pitch','speed','photoDur','intro','summary','format','banner','odometer','legLabel']);
+const REBUILD = new Set(['safe','wrapped','photoLayout','dates','duration','terrain','globe','camera','pitch','speed','photoDur','intro','summary','format','banner','odometer','legLabel']);
 function onSetting(k){
   if (k==='style') setMapStyle();
   if (k==='hideMapLabels') applyMapLabels();
@@ -3456,6 +3535,7 @@ async function exportVideo(){
     const vcfg=await pickVideoCodec(W,H,fps,bitrate);
     if (!vcfg) throw new Error(`il browser non riesce a codificare ${W}×${H}. Prova una risoluzione più bassa.`);
     const aud=await pickAudio();
+    if (aud && aud.mux==='opus') toast('Audio in formato Opus: Instagram potrebbe rifiutarlo. Con Chrome o Edge su Windows/Mac esce in AAC.',8000);
     if (music && !aud) toast('Il browser non codifica l’audio: video senza musica.',6000);
     const muxer=new Mp4Muxer.Muxer({ target:new Mp4Muxer.ArrayBufferTarget(), fastStart:'in-memory', firstTimestampBehavior:'offset',
       video:{ codec:'avc', width:W, height:H, frameRate:fps },
