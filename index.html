@@ -2761,7 +2761,7 @@ async function build(){
     const D = { intro:P.intro?2.3:.7, arrive:.3, photo:+P.photoDur, summary:P.summary?4:1.2 };
     const segs=[], photos=[], pulses=[]; let t=0, flex=0;
     const hold=(dur,cam)=>{ segs.push({type:'hold',t0:t,t1:t+dur,cam}); t+=dur; };
-    const move=(from,to,fixed)=>{ const dur=fixed||moveDur(from,to)*f; if (!fixed) flex+=dur/f; segs.push({type:'move',t0:t,t1:t+dur,from,to}); t+=dur; };
+    const move=(from,to,fixed)=>{ const raw=moveDur(from,to)*f, dur=fixed||Math.max(raw,.5); if (!fixed && raw>=.5) flex+=dur/f; segs.push({type:'move',t0:t,t1:t+dur,from,to}); t+=dur; };
     const showPhotos=(s,cam)=>{
       const ims=s.photos.map(p=>p.img), note=(s.note||'').trim();
       if (!ims.length){ if (note){ photos.push({t0:t,t1:t+2.2,imgs:[],cap:s.name,note}); hold(2.2,cam); } return; }
@@ -3230,22 +3230,29 @@ function drawContrail(v){
   }
   ctx.restore();
 }
-function drawLandmark(s,x,y,age,a){
+function drawLandmark(s,x,y,age,a,fade=1){
   if (!P.landmarks || !V3.ok || P.icons!=='3d') return 0; const k=landmarkOf(s); if (!k) return 0;
   const sz=U*5.6, im=V3.landmark(k,map.getPitch(),sz); if (!im) return 0;
   const g = P.fx && age<1.4 ? clamp(1-Math.cos(age*11)*Math.exp(-age*5),0,1.25) : a; if (g<=0) return 0;
-  ctx.save(); ctx.globalAlpha=Math.min(1,a*1.2);
+  ctx.save(); ctx.globalAlpha=Math.min(1,a*1.2)*fade;
   const gr=ctx.createRadialGradient(x,y,0,x,y,sz*.32); gr.addColorStop(0,'rgba(0,0,0,.28)'); gr.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=gr; ctx.beginPath(); ctx.ellipse(x,y,sz*.32*g,sz*.14*g,0,0,7); ctx.fill();
   ctx.translate(x,y); ctx.scale(g,g); ctx.drawImage(im,-sz/2,-sz*.8,sz,sz); ctx.restore();
   return sz*.66*Math.min(1,g);
 }
+// nome breve per le etichette: "Aeroporto di Cagliari-Elmas" -> "Cagliari"
+function shortName(n){ if (!n) return n;
+  const m=n.match(/^(?:aeroporto|aeroport|aéroport|aeropuerto|airport|flughafen|lotnisko|letiště)\s+(?:internazionale\s+|international\s+|internacional\s+)?(?:di\s+|de\s+|of\s+|d['’])?(.+)$/i);
+  if (!m){ const k=n.match(/^(.+?)\s+(?:international\s+)?airport$/i); return k ? k[1] : n; }
+  if (/^[a-zà-ü]/.test(m[1])) return n; return m[1].split(/\s*[-–(,]\s*|\s+(?:airport|international)\b/i)[0].trim() || n; }
+let VEHXY=null; // posizione a schermo del mezzo in movimento: tappa e monumento sotto di lui si attenuano
 function drawStop(s,a,i,age=9){
   const [x,y]=proj([s.lon,s.lat]);
-  const lh = (s.layover && TL && i>0 && i<TL.valid.length-1) ? 0 : (TL ? drawLandmark(s,x,y,age,a) : 0);
+  let fade=1; if (VEHXY){ const d=Math.hypot(VEHXY[0]-x,VEHXY[1]-y); fade=.18+.82*clamp((d-U*1.5)/(U*4.5),0,1); }
+  const lh = (s.layover && TL && i>0 && i<TL.valid.length-1) ? 0 : (TL ? drawLandmark(s,x,y,age,a,fade) : 0);
   if (s.layover && TL && i>0 && i<TL.valid.length-1){
     ctx.save(); ctx.globalAlpha=a; ctx.beginPath(); ctx.arc(x,y,U*.34,0,7); ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=U*.35; ctx.fill();
     ctx.shadowBlur=0; ctx.lineWidth=U*.13; ctx.strokeStyle=P.color; ctx.stroke(); ctx.restore();
-    if (P.labels) LABELS.push({ text:s.name||T('Tappa {0}',i+1), sub:T('scalo'), x, y:y-U*1.3, a:a*.92, pr:i-.5 });
+    if (P.labels) LABELS.push({ text:shortName(s.name)||T('Tappa {0}',i+1), sub:T('scalo'), x, y:y-U*1.3, a:a*.92, pr:i-.5 });
     return;
   }
   const k = P.fx && age<1.2 ? clamp(1-Math.cos(age*13)*Math.exp(-age*5.5),0,1.6) : .6+.4*a;
@@ -3254,7 +3261,7 @@ function drawStop(s,a,i,age=9){
   if (P.marker==='num'){ ctx.beginPath(); ctx.arc(x,y,U*.72*k,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(x,y,U*.56*k,0,7); ctx.fillStyle=P.color; ctx.fill();
     ctx.fillStyle=P.color==='#ffffff'?'#15171c':'#fff'; setFont(800,U*.7*k); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(i+1),x,y+U*.03); }
   else { ctx.beginPath(); ctx.arc(x,y,U*.28*k,0,7); ctx.fillStyle=P.color; ctx.fill(); }
-  if (P.labels) LABELS.push({ text:s.name||T('Tappa {0}',i+1), cc:P.flags?countryOf(s):'', sub:P.dates&&s.date?fmtDate(s.date):'', x, y:y-U*1.55-lh, a: P.fx&&age<1.2 ? clamp((age-.08)/.3,0,1) : a, pr:i });
+  if (P.labels) LABELS.push({ text:shortName(s.name)||T('Tappa {0}',i+1), cc:P.flags?countryOf(s):'', sub:P.dates&&s.date?fmtDate(s.date):'', x, y:y-U*1.55-lh*(.35+.65*fade), a:(P.fx&&age<1.2 ? clamp((age-.08)/.3,0,1) : a)*(.4+.6*fade), pr:i });
   ctx.restore();
 }
 let LABELS=[], SHOWN=new Set();
@@ -3637,7 +3644,9 @@ function drawOverlay(st){
     if (P.ghost) TL.legs.forEach(L=>{ ctx.save(); ctx.globalAlpha=.32; drawRoute(L,1); ctx.restore(); });
     TL.legs.forEach((L,i)=>{ if (st.prog[i]>0) drawRoute(L,st.prog[i]); });
     TL.valid.forEach((s,i)=>{ if (st.visible[i]<1) drawGhost(s,1-st.visible[i]); });
+    VEHXY = st.veh && st.veh.a>.05 ? proj(pointAt(st.veh.L,st.veh.p).p) : null;
     TL.valid.forEach((s,i)=>{ if (st.visible[i]>0) drawStop(s,st.visible[i],i,st.age[i]); });
+    VEHXY=null;
     const cur=st.veh?st.veh.L.i+1:-1; drawLabels(cur);
     st.pulses.forEach(drawPulse);
     if (P.fx) st.pulses.forEach(p=>drawConfetti(p, TL.valid.indexOf(p.s)+1));
@@ -3952,7 +3961,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 4';
+const APP_VER='19.12.2026 · 5';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
