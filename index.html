@@ -3152,6 +3152,23 @@ const V3 = (()=>{
 })();
 
 const proj = c => { const p=map.project(c); return [p.x,p.y]; };
+/* con la mappa inclinata, i punti oltre l'orizzonte vengono proiettati in posti sbagliati (comparivano linee tratteggiate fantasma):
+   ritaglio i percorsi alla zona davvero visibile, un po' allargata */
+let VB=null, VBkey='';
+function viewBox(){ const k=lastCamKey+'|'+cssW+'x'+cssH; if (VB && VBkey===k) return VB;
+  const b=map.getBounds(), w=b.getWest(), e=b.getEast(), so=b.getSouth(), n=b.getNorth(), dx=(e-w)*.35, dy=(n-so)*.35;
+  VB=[w-dx, so-dy, e+dx, n+dy]; VBkey=k; return VB; }
+const inView = c => { const v=viewBox(); return c[0]>=v[0] && c[0]<=v[2] && c[1]>=v[1] && c[1]<=v[3]; };
+function clipLine(g){ // Liang–Barsky su ogni segmento; restituisce pezzi di linea dentro il riquadro
+  const [x0,y0,x1,y1]=viewBox(), out=[]; let cur=null;
+  for (let i=1;i<g.length;i++){ let [ax,ay]=g[i-1], [bx,by]=g[i]; let t0=0,t1=1; const dx=bx-ax, dy=by-ay;
+    const pq=[[-dx,ax-x0],[dx,x1-ax],[-dy,ay-y0],[dy,y1-ay]]; let ok=true;
+    for (const [p,q] of pq){ if (p===0){ if (q<0){ ok=false; break; } } else { const r=q/p; if (p<0){ if (r>t1){ok=false;break;} if (r>t0) t0=r; } else { if (r<t0){ok=false;break;} if (r<t1) t1=r; } } }
+    if (!ok){ cur=null; continue; }
+    const A=[ax+dx*t0, ay+dy*t0], B=[ax+dx*t1, ay+dy*t1];
+    if (!cur || t0>0){ cur=[A]; out.push(cur); } cur.push(B); if (t1<1) cur=null;
+  }
+  return out; }
 const setFont = (w,s) => ctx.font = `${w} ${s}px ${FONT}`;
 function fitFontT(text,w,size,maxW){ const f=()=>ctx.font=`${w} ${size}px ${titleFam()}`; f(); while(ctx.measureText(text).width>maxW && size>6){ size*=.94; f(); } return size; }
 function fitFont(text,w,size,maxW){ setFont(w,size); while(ctx.measureText(text).width>maxW && size>6){ size*=.94; setFont(w,size); } return size; }
@@ -3185,12 +3202,13 @@ function lineColor(L){
 }
 function drawRoute(L,p){
   // punti a schermo, saltando quelli a meno di ~1 px dal precedente (i percorsi in treno/auto hanno migliaia di punti)
-  const end=pointAt(L,p), pts=[]; let lx=-1e9, ly=-1e9;
-  for(let i=0;i<=end.i;i++){ const q=proj(L.coords[i]); if (i===0 || Math.abs(q[0]-lx)+Math.abs(q[1]-ly)>1.2){ pts.push(q); lx=q[0]; ly=q[1]; } }
-  pts.push(proj(end.p));
+  const end=pointAt(L,p), geo=L.coords.slice(0,end.i+1); geo.push(end.p);
+  const pieces=clipLine(geo).map(piece=>{ const pts=[]; let lx=-1e9, ly=-1e9;
+    piece.forEach((c,i)=>{ const q=proj(c); if (i===0 || i===piece.length-1 || Math.abs(q[0]-lx)+Math.abs(q[1]-ly)>1.2){ pts.push(q); lx=q[0]; ly=q[1]; } }); return pts; });
+  const pts = pieces.length ? pieces[pieces.length-1] : [proj(end.p)];
   const w=U*.3*P.lineW, ls=lineStyleFor(L.mode);
   ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round'; ctx.beginPath();
-  pts.forEach((q,i)=> i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
+  pieces.forEach(pc=>pc.forEach((q,i)=> i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])));
   // ombra fatta con un tratto scuro sotto, senza sfocatura: la sfocatura su linee lunghe pesava moltissimo sulla scheda grafica
   if (ls==='solid'){
     ctx.lineWidth=w*1.9+U*.22; ctx.strokeStyle='rgba(0,0,0,.13)'; ctx.stroke();
@@ -3259,6 +3277,7 @@ function shortName(n){ if (!n) return n;
   if (/^[a-zà-ü]/.test(m[1])) return n; return m[1].split(/\s*[-–(,]\s*|\s+(?:airport|international)\b/i)[0].trim() || n; }
 let VEHXY=null; // posizione a schermo del mezzo in movimento: tappa e monumento sotto di lui si attenuano
 function drawStop(s,a,i,age=9){
+  if (TL && !inView([s.lon,s.lat])) return;
   const [x,y]=proj([s.lon,s.lat]);
   let fade=1; if (VEHXY){ const d=Math.hypot(VEHXY[0]-x,VEHXY[1]-y); fade=.18+.82*clamp((d-U*1.5)/(U*4.5),0,1); }
   const lh = (s.layover && TL && i>0 && i<TL.valid.length-1) ? 0 : (TL ? drawLandmark(s,x,y,age,a,fade) : 0);
@@ -3292,7 +3311,7 @@ function drawLabels(priority){
   }
   LABELS=[]; SHOWN=now;
 }
-function drawGhost(s,a){ const [x,y]=proj([s.lon,s.lat]);
+function drawGhost(s,a){ if (!inView([s.lon,s.lat])) return; const [x,y]=proj([s.lon,s.lat]);
   ctx.save(); ctx.globalAlpha=.55*a; ctx.beginPath(); ctx.arc(x,y,U*.3,0,7); ctx.fillStyle='#fff'; ctx.fill();
   ctx.lineWidth=U*.12; ctx.strokeStyle=P.color; ctx.stroke(); ctx.restore(); }
 const V3size = k => ({plane:6.8,car:4.8,moto:4,bus:5.4,train:5.6,ship:5.6,bike:3.8,walk:3.6})[k]||4;
@@ -4008,7 +4027,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 12';
+const APP_VER='19.12.2026 · 13';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
