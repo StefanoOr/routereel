@@ -3328,19 +3328,33 @@ function vehImg(mode,head,pitch,sz,bank){
   let c=VCACHE.get(key); if (c){ VCACHE.delete(key); VCACHE.set(key,c); return c; }
   const im=V3.render(mode,hq*hs,pq*3,sz,0,bq*.04); if (!im) return null;
   c=document.createElement('canvas'); c.width=im.width; c.height=im.height; c.getContext('2d').drawImage(im,0,0);
-  VCACHE.set(key,c); if (VCACHE.size>240) VCACHE.delete(VCACHE.keys().next().value);
+  VCACHE.set(key,c); if (VCACHE.size>900) VCACHE.delete(VCACHE.keys().next().value);
   return c; }
+function vehPose(v,dx,dy){
+  if (dx==null){ const d=screenDir(v.L,v.p); dx=d[0]; dy=d[1]; }
+  let bank=0;
+  if (v.L.mode==='plane'){
+    const q=(f)=>{ const d=screenDir(v.L,clamp(f,0,1),.02); return Math.atan2(d[1],d[0]); };
+    let dA=q(v.p+.05)-q(v.p-.05); if (dA>Math.PI) dA-=2*Math.PI; if (dA<-Math.PI) dA+=2*Math.PI;
+    bank=clamp(-dA*3,-.35,.35);
+  }
+  return { head:Math.atan2(dy,dx), sz:U*V3size(v.L.mode), bank };
+}
+// prepara in anticipo tutte le pose del mezzo 3D del video, così durante la riproduzione non si ridisegna niente in 3D
+async function warmVehicles(onProgress){
+  if (P.icons!=='3d' || !V3.ok || !TL) return;
+  const N=Math.ceil(TL.T*30);
+  for (let k=0;k<=N;k++){ const t=k/30, st=stateAt(t); if (!st.veh) continue;
+    if (st.cam) map.jumpTo({ center:unmerc(st.cam.m), zoom:clamp(st.cam.z,0,20), pitch:st.cam.pitch||0, bearing:st.cam.bearing||0 });
+    const {head,sz,bank}=vehPose(st.veh); vehImg(st.veh.L.mode, head, map.getPitch(), sz, bank);
+    if (k%90===0){ onProgress&&onProgress(k/N); await wait(0); } }
+  lastCamKey='';
+}
 function drawVehicle(v){
   const m=MODES[v.L.mode], here=pointAt(v.L,v.p).p;
   const [x,y]=proj(here); const [dx,dy]=screenDir(v.L,v.p);
   if (P.icons==='3d' && V3.ok){
-    const head=Math.atan2(dy,dx), sz=U*V3size(v.L.mode);
-    let bank=0, lift=0;
-    if (v.L.mode==='plane'){
-      const q=(f)=>{ const d=screenDir(v.L,clamp(f,0,1),.02); return Math.atan2(d[1],d[0]); };
-      let dA=q(v.p+.05)-q(v.p-.05); if (dA>Math.PI) dA-=2*Math.PI; if (dA<-Math.PI) dA+=2*Math.PI;
-      bank=clamp(-dA*3,-.35,.35); lift=liftAt(v.L,v.p);
-    }
+    const {head,sz,bank}=vehPose(v,dx,dy), lift=v.L.mode==='plane'?liftAt(v.L,v.p):0;
     ctx.save(); ctx.globalAlpha=v.a;
     const sh=v.L.mode==='plane'?.22*(1-lift/(U*4)):.32, rw=sz*(v.L.mode==='plane'?.26:.3);
     const gr=ctx.createRadialGradient(x,y+U*.15,0,x,y+U*.15,rw); gr.addColorStop(0,`rgba(0,0,0,${sh})`); gr.addColorStop(1,'rgba(0,0,0,0)');
@@ -3770,8 +3784,9 @@ async function warmTiles(){
     for (let k=0;k<list.length;k++){
       const st=stateAt(list[k]); if (st.cam){ applyCam(st.cam); lastCamKey=''; }
       map.redraw(); await tilesReady(2500);
-      setBusy(T('Preparo la mappa… {0}%',Math.round((k+1)/list.length*100)));
+      setBusy(T('Preparo la mappa… {0}%',Math.round((k+1)/list.length*90)));
     }
+    await warmVehicles(f=>setBusy(T('Preparo la mappa… {0}%',90+Math.round(f*10))));
   } finally { warming=false; setBusy(''); freezeFrame=false; lastCamKey=''; render(tNow,true); }
   warmKey=key; return true;
 }
@@ -4029,7 +4044,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 14';
+const APP_VER='19.12.2026 · 15';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
