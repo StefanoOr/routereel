@@ -429,6 +429,22 @@ h3:first-child{margin-top:2px}
 </div>
 <div id="toast"></div>
 
+<script>/* controllo di avvio: se l'app non parte (download interrotto o errore) riprova una volta, poi mostra cosa è successo */
+window.__rrErr=[];
+addEventListener('error',e=>{ __rrErr.push(String(e.message||e.error||'errore')); });
+addEventListener('unhandledrejection',e=>{ __rrErr.push('promise: '+String(e.reason&&e.reason.message||e.reason)); });
+addEventListener('load',()=>setTimeout(()=>{
+  if (window.__rrBoot || window.__noGL) return;
+  let tried=false; try{ tried=sessionStorage.getItem('rr-retry')==='1'; sessionStorage.setItem('rr-retry','1'); }catch(e){}
+  if (!tried){ location.replace(location.pathname+'?r='+Date.now()); return; }
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(15,17,22,.55);display:grid;place-items:center;padding:20px;font:15px system-ui,sans-serif';
+  d.innerHTML='<div style="background:#fff;color:#15171c;border-radius:16px;padding:22px;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:19px">L’app non si è avviata del tutto</h2><p style="margin:0 0 10px;color:#555">Probabilmente il download si è interrotto. Controlla la connessione e premi Ricarica. / The app did not finish loading: check your connection and reload.</p><pre style="white-space:pre-wrap;font-size:11.5px;background:#f4f5f8;border-radius:8px;padding:8px;max-height:130px;overflow:auto;margin:0 0 14px"></pre><button style="width:100%;border:0;border-radius:10px;background:#ff4d2e;color:#fff;font:700 15px system-ui;padding:12px">Ricarica / Reload</button></div>';
+  d.querySelector('pre').textContent=(__rrErr.length?__rrErr.slice(-4).join('\n'):'nessun errore registrato')+'\n'+navigator.userAgent;
+  d.querySelector('button').onclick=()=>location.replace(location.pathname+'?r='+Date.now());
+  document.body.appendChild(d);
+},5000));
+</script>
 <script>/* MapLibre GL 5 – BSD-3-Clause */
 /**
  * MapLibre GL JS
@@ -2428,6 +2444,8 @@ function translateDOM(){
 const FONT = '"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const svgIcon = (n, cls='i') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+translateDOM();
+$$('[data-ic]').forEach(el=>{ if (el.className) el.innerHTML=svgIcon(el.dataset.ic); else el.outerHTML=svgIcon(el.dataset.ic); });
 
 const MODES = {
   plane: { l:'Aereo',   ic:'plane',       kind:'air',  top:'plane' },
@@ -3741,11 +3759,11 @@ const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const IDB = { db:null,
-  open(){ return this.db ? Promise.resolve(this.db) : new Promise((res,rej)=>{ const r=indexedDB.open('routereel',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(this.db=r.result); r.onerror=()=>rej(r.error); }); },
+  open(){ return this.db ? Promise.resolve(this.db) : new Promise((res,rej)=>{ const r=indexedDB.open('routereel',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(this.db=r.result); r.onerror=()=>rej(r.error); r.onblocked=()=>rej('blocked'); }); },
   async get(k){ const db=await this.open(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); },
   async set(k,v){ const db=await this.open(); return new Promise((res,rej)=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=()=>res(true); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); } };
 async function libLoad(){
-  try{ const o=await IDB.get('lib'); if (o && o.trips){ LIB=o; return; } }catch(e){}
+  try{ const o=await Promise.race([IDB.get('lib'), new Promise((_,rej)=>setTimeout(()=>rej('idb-timeout'),3000))]); if (o && o.trips){ LIB=o; return; } }catch(e){ if (e==='idb-timeout') IDB.db=null; }
   try{ const o=JSON.parse(localStorage.getItem(LIB_KEY)||'null'); if (o && o.trips) LIB=o; }catch(e){}
 }
 let libQueue=Promise.resolve(true);
@@ -4036,8 +4054,6 @@ $('#btnCover').onclick=async()=>{
 $('#mCancel').onclick=()=>{ cancelExport=true; };
 
 /* ===================== avvio ===================== */
-translateDOM();
-$$('[data-ic]').forEach(el=>{ if (el.className) el.innerHTML=svgIcon(el.dataset.ic); else el.outerHTML=svgIcon(el.dataset.ic); });
 (async()=>{
   await libLoad();
   if (!LIB.order.length){ // primo avvio: nessun viaggio di esempio, si parte da un viaggio vuoto
@@ -4056,6 +4072,7 @@ $$('[data-ic]').forEach(el=>{ if (el.className) el.innerHTML=svgIcon(el.dataset.
   requestAnimationFrame(frame);
   if (map.loaded() || map.isStyleLoaded()) build(); else { map.once('load', build); setTimeout(()=>{ if(!TL) build(); }, 4000); }
   if (!fromLink) openDash();
+  window.__rrBoot=true; try{ sessionStorage.removeItem('rr-retry'); }catch(e){}
   window.__rr = { get P(){return P;}, countryOf, V3, nearestAirport, packTrip, unpackTrip, serial, get TL(){return TL;}, get tNow(){return tNow;}, set tNow(v){tNow=v;}, play, pause, exportVideo, map, stateAt, get P(){return P;} };
 })();
 }
