@@ -1215,16 +1215,22 @@ function lineColor(L){
   const g=ctx.createLinearGradient(a[0],a[1],b[0],b[1]); IG.forEach((c,i)=>g.addColorStop(i/(IG.length-1),c)); return g;
 }
 function drawRoute(L,p){
-  const end=pointAt(L,p), pts=[]; for(let i=0;i<=end.i;i++) pts.push(proj(L.coords[i])); pts.push(proj(end.p));
+  // punti a schermo, saltando quelli a meno di ~1 px dal precedente (i percorsi in treno/auto hanno migliaia di punti)
+  const end=pointAt(L,p), pts=[]; let lx=-1e9, ly=-1e9;
+  for(let i=0;i<=end.i;i++){ const q=proj(L.coords[i]); if (i===0 || Math.abs(q[0]-lx)+Math.abs(q[1]-ly)>1.2){ pts.push(q); lx=q[0]; ly=q[1]; } }
+  pts.push(proj(end.p));
   const w=U*.3*P.lineW, ls=lineStyleFor(L.mode);
   ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round'; ctx.beginPath();
   pts.forEach((q,i)=> i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
+  // ombra fatta con un tratto scuro sotto, senza sfocatura: la sfocatura su linee lunghe pesava moltissimo sulla scheda grafica
   if (ls==='solid'){
-    ctx.lineWidth=w*1.9; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.shadowColor='rgba(0,0,0,.28)'; ctx.shadowBlur=U*.35; ctx.stroke();
-    ctx.shadowBlur=0; ctx.lineWidth=w; ctx.strokeStyle=lineColor(L); ctx.stroke();
+    ctx.lineWidth=w*1.9+U*.22; ctx.strokeStyle='rgba(0,0,0,.13)'; ctx.stroke();
+    ctx.lineWidth=w*1.9; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.stroke();
+    ctx.lineWidth=w; ctx.strokeStyle=lineColor(L); ctx.stroke();
   } else {
-    ctx.setLineDash(ls==='dash'?[U*.75,U*.55]:[.01,U*.6]); ctx.lineWidth=ls==='dot'?w*1.25:w;
-    ctx.strokeStyle=lineColor(L); ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=U*.3; ctx.stroke();
+    ctx.setLineDash(ls==='dash'?[U*.75,U*.55]:[.01,U*.6]); const lw=ls==='dot'?w*1.25:w;
+    ctx.lineWidth=lw+U*.16; ctx.strokeStyle='rgba(0,0,0,.2)'; ctx.stroke();
+    ctx.lineWidth=lw; ctx.strokeStyle=lineColor(L); ctx.stroke();
   }
   ctx.restore();
   if (P.fx && p>0 && p<1){
@@ -1258,7 +1264,7 @@ function drawContrail(v){
   if (!P.fx || v.L.mode!=='plane' || v.p<=0 || v.p>=1) return;
   const N=22, span=.16, pts=[];
   for (let k=0;k<=N;k++){ const f=Math.max(0,v.p-.012-span*(1-k/N)); const q=proj(pointAt(v.L,f).p); pts.push([q[0],q[1]-liftAt(v.L,f)]); }
-  ctx.save(); ctx.lineCap='round'; ctx.shadowColor='rgba(0,0,0,.18)'; ctx.shadowBlur=U*.3;
+  ctx.save(); ctx.lineCap='round'; // niente sfocatura: 44 tratti sfocati a ogni fotogramma erano pesanti
   for (const side of [-1,1]){
     for (let k=1;k<pts.length;k++){
       const [ax,ay]=pts[k-1], [bx,by]=pts[k], dx=bx-ax, dy=by-ay, d=Math.hypot(dx,dy)||1, nx=-dy/d*side*U*.55, ny=dx/d*side*U*.55, f=k/N;
@@ -2033,7 +2039,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 10';
+const APP_VER='19.12.2026 · 11';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
