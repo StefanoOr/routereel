@@ -792,7 +792,7 @@ async function build(){
     const D = { intro:P.intro?2.3:.7, arrive:.3, photo:+P.photoDur, summary:P.summary?4:1.2 };
     const segs=[], photos=[], pulses=[]; let t=0, flex=0;
     const hold=(dur,cam)=>{ segs.push({type:'hold',t0:t,t1:t+dur,cam}); t+=dur; };
-    const move=(from,to)=>{ const dur=moveDur(from,to)*f; flex+=dur/f; segs.push({type:'move',t0:t,t1:t+dur,from,to}); t+=dur; };
+    const move=(from,to,fixed)=>{ const dur=fixed||moveDur(from,to)*f; if (!fixed) flex+=dur/f; segs.push({type:'move',t0:t,t1:t+dur,from,to}); t+=dur; };
     const showPhotos=(s,cam)=>{
       const ims=s.photos.map(p=>p.img), note=(s.note||'').trim();
       if (!ims.length){ if (note){ photos.push({t0:t,t1:t+2.2,imgs:[],cap:s.name,note}); hold(2.2,cam); } return; }
@@ -801,12 +801,15 @@ async function build(){
           photos.push({t0:t,t1:t+d,imgs:g,cap:s.name,note:k===0?note:''}); hold(d,cam); }
       } else ims.forEach((im,k)=>{ photos.push({t0:t,t1:t+D.photo,imgs:[im],cap:s.name,note:k===0?note:''}); hold(D.photo,cam); });
     };
-    hold(D.intro, overview);
+    // la prima entrata non si comprime col ritmo: parte già mentre il titolo sfuma, ed è sempre morbida
+    const lead = legs.length ? (P.intro ? .8 : .3) : 0;
+    const first = legs.length ? clamp(moveDur(overview, legs[0].camAt(0))*Math.sqrt(P.speed)*1.15, 1.2, 2.2)/Math.sqrt(P.speed) : 0;
+    hold(D.intro-lead, overview);
     let prev = overview;
     if (!legs.length) showPhotos(valid[0], overview);
     legs.forEach((L,i)=>{
       const start=L.camAt(0), end=L.camAt(1);
-      move(prev,start);
+      if (i===0){ move(prev,start,first); } else move(prev,start);
       if (i===0 && (L.from.photos.length || (L.from.note||'').trim())) showPhotos(L.from,start);
       const dur=legDur(L)*f; flex+=dur/f;
       L.tA=t; L.tB=t+dur; segs.push({type:'travel',t0:t,t1:t+dur,L}); t+=dur;
