@@ -1848,7 +1848,7 @@ async function buildPreview(){
   let ok=false;
   try{
     try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); }catch(e){}
-    const r=await renderMovie({ shortSide:480, fps:30, audio:false, cancelled:()=>PV.cancel,
+    const r=await renderMovie({ shortSide:IS_MOBILE?480:720, fps:30, audio:false, cancelled:()=>PV.cancel,
       onProgress:p=>setPrep(p,'Creo l’anteprima fluida… {0}%') });
     if (PV.url) URL.revokeObjectURL(PV.url);
     PV.url=URL.createObjectURL(r.blob); PV.key=key; pvVid.src=PV.url;
@@ -2155,7 +2155,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 18';
+const APP_VER='19.12.2026 · 19';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2235,7 +2235,7 @@ function renderDash(){
 }
 async function openTrip(id){ closeDash(); if (id!==LIB.current) await switchTrip(id); }
 function openDash(){ if (PV.building) PV.cancel=true; if (LIB.current){ clearTimeout(saveTimer); flushSave(); } pause(); closeSheet&&closeSheet(); $('#dash').hidden=false; document.body.classList.add('dashOpen'); $('#dSearch').value=''; renderDash(); $('#dash').scrollTop=0; }
-function closeDash(){ $('#dash').hidden=true; document.body.classList.remove('dashOpen'); setTimeout(()=>{ fitStage(); setTopH(); },30); }
+function closeDash(){ $('#dash').hidden=true; document.body.classList.remove('dashOpen'); setTimeout(()=>{ fitStage(); setTopH(); },30); autoWarm(800); }
 async function newTrip(){ if (LIB.current) flushSave(); const id=libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] }, true); closeDash(); await switchTrip(id); }
 async function dashAct(act,id){
   const t=LIB.trips[id]; if (!t) return;
