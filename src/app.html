@@ -1768,16 +1768,6 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const C = { cag:['Cagliari',39.2238,9.1217], zur:['Zurigo',47.3769,8.5417], rom:['Roma',41.9028,12.4964], bz:['Bolzano',46.4983,11.3548],
-  rc:['Reggio Calabria',38.1113,15.6473], bari:['Bari',41.1171,16.8719], mi:['Milano',45.4642,9.19], terni:['Terni',42.5636,12.6427] };
-const PRESETS = [
-  ['I miei viaggi 2026', [['cag','plane'],['zur','train'],['rom','train'],['zur','plane'],['cag','plane'],['bz','plane'],['cag','plane'],['rc','plane'],['rom','plane'],['bari','plane'],['cag','plane'],['mi','plane'],['cag','plane'],['rom','train'],['terni','plane'],['cag','plane']]],
-  ['Svizzera e Roma',            [['cag','plane'],['zur','train'],['rom','train'],['zur','plane'],['cag','plane']]],
-  ['Bolzano',                    [['cag','plane'],['bz','plane'],['cag','plane']]],
-  ['Calabria, Roma e Bari',      [['cag','plane'],['rc','plane'],['rom','plane'],['bari','plane'],['cag','plane']]],
-  ['Milano',                     [['cag','plane'],['mi','plane'],['cag','plane']]],
-  ['Roma e Terni',               [['cag','plane'],['rom','train'],['terni','plane'],['cag','plane']]],
-].map(([title,list])=>({ v:1, P:{ ...DEFAULTS, title, subtitle:'2026', dates:false }, stops:list.map(([k,mode])=>({ name:C[k][0], lat:C[k][1], lon:C[k][2], mode, track:null, date:'', photos:[] })) }));
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2081,21 +2071,12 @@ translateDOM();
 $$('[data-ic]').forEach(el=>{ if (el.className) el.innerHTML=svgIcon(el.dataset.ic); else el.outerHTML=svgIcon(el.dataset.ic); });
 (async()=>{
   await libLoad();
-  if (!LIB.presetsV){
+  if (!LIB.order.length){ // primo avvio: nessun viaggio di esempio, si parte da un viaggio vuoto
     let old=null; try{ old=JSON.parse(localStorage.getItem('routereel')||'null'); }catch(e){}
-    PRESETS.forEach(p=>libAdd(JSON.parse(JSON.stringify(p))));
     if (old && old.stops && old.stops.length) libAdd(old);
-    LIB.presetsV=3; LIB.current=LIB.order[0]; libWrite();
+    else libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] });
+    LIB.current=LIB.order[0]; libWrite();
   }
-  if ((LIB.presetsV||0)<2){ // aggiunge il viaggio completo 2026 e mette "2026" come sottotitolo
-    const id=libAdd(JSON.parse(JSON.stringify(PRESETS[0])),true);
-    const names=PRESETS.map(p=>p.P.title);
-    for (const k of LIB.order){ const t=LIB.trips[k]; if (t.P && names.includes(t.P.title) && !t.P.subtitle) t.P.subtitle='2026'; }
-    LIB.presetsV=2; LIB.current=id; libWrite();
-  }
-  if ((LIB.presetsV||0)<3){ const names=PRESETS.map(p=>p.P.title);
-    for (const k of LIB.order){ const t=LIB.trips[k]; if (t.P && names.includes(t.P.title) && !t.stops.some(x=>x.date)) t.P.dates=false; }
-    LIB.presetsV=3; libWrite(); }
   const fromLink = await importFromHash();
   if (!LIB.trips[LIB.current]) LIB.current=LIB.order[0];
   await loadProject(LIB.trips[LIB.current]); renderTrips();
