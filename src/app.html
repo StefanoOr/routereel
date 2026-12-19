@@ -131,6 +131,9 @@ h3:first-child{margin-top:2px}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0}
 #map{position:absolute;inset:0}
 #out{position:absolute;left:0;top:0}
+#pvVideo{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;background:#000;pointer-events:none}
+#pvVideo[hidden],#pvSnap[hidden]{display:none}
+#pvSnap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .player{height:62px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--panel);border-top:1px solid var(--line)}
 .play{width:40px;height:40px;border-radius:50%;border:0;background:var(--ink);color:#fff;display:grid;place-items:center}
 .play svg.i{width:18px;height:18px}
@@ -412,7 +415,7 @@ h3:first-child{margin-top:2px}
   </aside>
 
   <main class="preview">
-    <div id="viewport"><div id="prep" hidden><div class="pl"><span class="pi"></span><span class="pt"></span></div><div class="pb"><i></i></div></div><div id="stageWrap"><div id="stage"><div id="map"></div><canvas id="out"></canvas></div></div></div>
+    <div id="viewport"><div id="prep" hidden><div class="pl"><span class="pi"></span><span class="pt"></span></div><div class="pb"><i></i></div></div><div id="stageWrap"><div id="stage"><div id="map"></div><canvas id="out"></canvas><video id="pvVideo" playsinline muted preload="auto" hidden></video><canvas id="pvSnap" hidden></canvas></div></div></div>
     <div class="player">
       <button class="play" id="btnPlay" title="Riproduci (spazio)"><span data-ic="play"></span></button>
       <button class="ibtn" id="btnRestart" title="Dall’inizio"><span data-ic="rotate-ccw"></span></button>
@@ -1800,7 +1803,9 @@ function adaptQuality(gap){ if (exporting || warming || bufShown) return; aqSum+
 function frame(ts){
   const gap=ts-lastTs, dt = Math.min(.1,gap/1000); lastTs = ts;
   if (playing){ PERF.gap+=gap; if (gap>PERF.maxGap) PERF.maxGap=gap; if (gap>50) PERF.long++; adaptQuality(gap); }
-  if (!exporting && !warming){
+  if (!exporting && !warming && !pvVid.hidden){ // anteprima pre-registrata
+    if (playing && TL){ tNow=Math.min(TL.T,pvVid.currentTime); if (pvVid.ended || tNow>=TL.T-.02){ tNow=TL.T; pause(); } updateTime(); }
+  } else if (!exporting && !warming){
     if (playing && TL){
       const missing = !map.areTilesLoaded();
       if (missing && bufMs < 1500){ bufMs += gap; if (bufMs>350 && !bufShown){ setBusy(T('Carico la mappa…')); bufShown=true; } }
@@ -1815,13 +1820,50 @@ function updateTime(){ const T=TL?TL.T:0; $('#tCur').textContent=fmtT(tNow); $('
   if (!scrubbing) $('#scrub').value = T ? Math.round(tNow/T*1000) : 0; }
 function setPlayIcon(){ $('#btnPlay').innerHTML = svgIcon(playing?'pause':'play'); }
 let warmKey='', warming=false, warmAbort=false, playAfterWarm=false, autoWarmTimer=0, prepHide=0;
-function setPrep(f){ const el=$('#prep'); if (!el) return; clearTimeout(prepHide);
+function setPrep(f, label){ const el=$('#prep'); if (!el) return; clearTimeout(prepHide);
   if (f==null){ el.hidden=true; return; }
   el.hidden=false; el.classList.toggle('done', f==='done');
-  if (f==='done'){ el.querySelector('.pi').innerHTML=svgIcon('check'); el.querySelector('.pt').textContent=T('Mappa pronta: premi Play'); prepHide=setTimeout(()=>{ el.hidden=true; },1600); }
-  else { el.querySelector('.pi').innerHTML=svgIcon('loader','i spin'); el.querySelector('.pt').textContent=T('Preparo la mappa… {0}%',Math.round(f*100)); el.querySelector('.pb i').style.width=Math.round(f*100)+'%'; } }
+  if (f==='done'){ el.querySelector('.pi').innerHTML=svgIcon('check'); el.querySelector('.pt').textContent=T(label||'Mappa pronta: premi Play'); prepHide=setTimeout(()=>{ el.hidden=true; },1800); }
+  else { el.querySelector('.pi').innerHTML=svgIcon('loader','i spin'); el.querySelector('.pt').textContent=T(label||'Preparo la mappa… {0}%',Math.round(f*100)); el.querySelector('.pb i').style.width=Math.round(f*100)+'%'; } }
 const warmKeyNow = () => JSON.stringify([P.style,P.format,P.globe,P.terrain,P.pitch,P.camera,P.icons,P.color,P.speed,TL&&TL.T.toFixed(2),TL&&TL.legs.length]);
-function autoWarm(ms=900){ clearTimeout(autoWarmTimer); autoWarmTimer=setTimeout(()=>{ if (TL && !playing && !exporting && !warming && warmKeyNow()!==warmKey) warmTiles(); }, ms); }
+function autoWarm(ms=900){ clearTimeout(autoWarmTimer); autoWarmTimer=setTimeout(()=>{
+  if (!TL || playing || exporting || warming || !$('#dash').hidden) return;
+  if (CAN_PV){ if (!pvValid() && !PV.building) buildPreview(); }
+  else if (warmKeyNow()!==warmKey) warmTiles(); }, ms); }
+/* ---------- anteprima pre-registrata: si crea con lo stesso motore dell'esportazione (mai scatti),
+   poi si riproduce col lettore video del telefono ---------- */
+const CAN_PV = !!(window.VideoEncoder && window.VideoFrame);
+const PV = { key:'', url:null, building:false, cancel:false };
+const pvVid = $('#pvVideo');
+function pvKeyNow(){ if (!TL) return ''; try{ return JSON.stringify(serial(false))+'|'+stops.reduce((n,s)=>n+s.photos.length,0)+'|'+TL.T.toFixed(3); }catch(e){ return 'x'+Math.random(); } }
+function pvValid(){ return !!PV.url && PV.key===pvKeyNow(); }
+function pvShow(on){ pvVid.hidden=!on; if (!on){ try{ pvVid.pause(); }catch(e){} } }
+async function buildPreview(){
+  if (PV.building || exporting || !TL || !(TL.legs.length||TL.valid.length)) return false;
+  const key=pvKeyNow(); PV.building=true; PV.cancel=false;
+  // fermo-immagine sopra l'anteprima mentre il video si crea sotto
+  try{ freezeFrame=true; lastCamKey=''; render(tNow,true); freezeFrame=false; const sn=$('#pvSnap'); sn.width=out.width; sn.height=out.height; sn.getContext('2d').drawImage(out,0,0); sn.hidden=false; }catch(e){ freezeFrame=false; }
+  exporting=true; pvShow(false);
+  $('#btnPlay').classList.add('wait'); setPrep(0,'Creo l’anteprima fluida… {0}%');
+  let ok=false;
+  try{
+    try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); }catch(e){}
+    const r=await renderMovie({ shortSide:480, fps:30, audio:false, cancelled:()=>PV.cancel,
+      onProgress:p=>setPrep(p,'Creo l’anteprima fluida… {0}%') });
+    if (PV.url) URL.revokeObjectURL(PV.url);
+    PV.url=URL.createObjectURL(r.blob); PV.key=key; pvVid.src=PV.url;
+    await new Promise(res=>{ const done=()=>res(); pvVid.onloadeddata=done; pvVid.onerror=done; setTimeout(done,4000); });
+    ok=true;
+  } catch(e){ if (e.message!=='cancel') toast(T('Anteprima non riuscita: ')+e.message,6000); }
+  finally { exporting=false; PV.building=false; setSize(previewPR()); lastCamKey=''; $('#btnPlay').classList.remove('wait'); $('#pvSnap').hidden=true; }
+  if (!ok || !pvValid()){ setPrep(null); if (PV.cancel) autoWarm(1500); return false; }
+  try{ pvVid.currentTime=tNow; }catch(e){} pvShow(true);
+  if (playAfterWarm) startVideo(); else setPrep('done','Anteprima pronta: premi Play');
+  return true;
+}
+function pvInvalidate(){ if (PV.building) PV.cancel=true; if (!pvVid.hidden && !pvValid()) pvShow(false); }
+function startVideo(){ playAfterWarm=false; setPrep(null); pvShow(true); try{ pvVid.currentTime=tNow; }catch(e){}
+  const pr=pvVid.play(); if (pr && pr.catch) pr.catch(()=>{}); playing=true; lastTs=performance.now(); setPlayIcon(); startAudio(); }
 async function warmTiles(){
   const key=warmKeyNow();
   if (key===warmKey) return true;
@@ -1850,21 +1892,26 @@ async function warmTiles(){
   return true;
 }
 async function play(){ if (!TL) return; if (tNow >= TL.T - .05) tNow = 0;
+  if (CAN_PV){
+    if (PV.building){ playAfterWarm=true; toast(T('Parte appena l’anteprima è pronta.'),2500); return; }
+    if (pvValid()) return startVideo();
+    playAfterWarm=true; await buildPreview(); return;
+  }
   if (warming){ playAfterWarm=true; toast(T('Parte appena la mappa è pronta.'),2500); return; }
   if (warmKeyNow()!==warmKey){ playAfterWarm=true; await warmTiles(); return; }
   startPlaying(); }
 function startPlaying(){ setPrep(null); playing = true; lastTs = performance.now(); setPlayIcon(); startAudio(); }
-function pause(){ playing = false; setPlayIcon(); stopAudio(); bufMs=0; if (bufShown){ setBusy(''); bufShown=false; } }
+function pause(){ playing = false; playAfterWarm=false; try{ if (!pvVid.paused) pvVid.pause(); }catch(e){} setPlayIcon(); stopAudio(); bufMs=0; if (bufShown){ setBusy(''); bufShown=false; } }
 function startAudio(){ if (!music) return; try{
   audioCtx = audioCtx || new AudioContext(); audioCtx.resume();
   audioSrc = audioCtx.createBufferSource(); audioSrc.buffer = music.buffer; audioSrc.loop = true;
   audioSrc.connect(audioCtx.destination); audioSrc.start(0, tNow % music.buffer.duration); } catch(e){} }
 function stopAudio(){ try{ audioSrc && audioSrc.stop(); }catch(e){} audioSrc = null; }
 let scrubbing = false;
-$('#scrub').addEventListener('input', e => { if (warming) warmAbort=true; scrubbing = true; if (TL){ tNow = e.target.value/1000*TL.T; if (playing){ stopAudio(); startAudio(); } updateTime(); } });
+$('#scrub').addEventListener('input', e => { if (warming) warmAbort=true; scrubbing = true; if (TL){ tNow = e.target.value/1000*TL.T; if (!pvVid.hidden){ try{ pvVid.currentTime=tNow; }catch(_){} } if (playing){ stopAudio(); startAudio(); } updateTime(); } });
 $('#scrub').addEventListener('change', () => scrubbing = false);
 $('#btnPlay').onclick = () => playing ? pause() : play();
-$('#btnRestart').onclick = () => { tNow = 0; if (playing){ stopAudio(); startAudio(); } updateTime(); };
+$('#btnRestart').onclick = () => { tNow = 0; if (!pvVid.hidden){ try{ pvVid.currentTime=0; }catch(_){} } if (playing){ stopAudio(); startAudio(); } updateTime(); };
 document.addEventListener('keydown', e => { if (e.code==='Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)){ e.preventDefault(); playing?pause():play(); } });
 function setBusy(msg){ $('#busy').innerHTML = msg ? (msg.startsWith('⚠') ? esc(msg) : svgIcon('loader','i spin')+esc(msg)) : ''; }
 
@@ -2108,7 +2155,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 17';
+const APP_VER='19.12.2026 · 18';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2187,7 +2234,7 @@ function renderDash(){
   const n2=$('#dNew2'); if (n2) n2.onclick=newTrip;
 }
 async function openTrip(id){ closeDash(); if (id!==LIB.current) await switchTrip(id); }
-function openDash(){ if (LIB.current){ clearTimeout(saveTimer); flushSave(); } pause(); closeSheet&&closeSheet(); $('#dash').hidden=false; document.body.classList.add('dashOpen'); $('#dSearch').value=''; renderDash(); $('#dash').scrollTop=0; }
+function openDash(){ if (PV.building) PV.cancel=true; if (LIB.current){ clearTimeout(saveTimer); flushSave(); } pause(); closeSheet&&closeSheet(); $('#dash').hidden=false; document.body.classList.add('dashOpen'); $('#dSearch').value=''; renderDash(); $('#dash').scrollTop=0; }
 function closeDash(){ $('#dash').hidden=true; document.body.classList.remove('dashOpen'); setTimeout(()=>{ fitStage(); setTopH(); },30); }
 async function newTrip(){ if (LIB.current) flushSave(); const id=libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] }, true); closeDash(); await switchTrip(id); }
 async function dashAct(act,id){
@@ -2234,7 +2281,7 @@ function flushSave(){ if (!LIB.current) return; const o=serial(true); o.updated=
   if (TL && TL.legs) o.meta={ km:TL.km, modes:[...new Set(TL.legs.map(l=>l.mode))] };
   LIB.trips[LIB.current]=o;
   libWrite().then(ok=>{ if (!ok) toast(T('Memoria piena: elimina qualche foto o viaggio.'),6000); }); }
-function save(){ snapHistory(); clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ flushSave(); $('#tripName').textContent=P.title||T('Senza titolo'); },500); }
+function save(){ pvInvalidate(); snapHistory(); clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ flushSave(); $('#tripName').textContent=P.title||T('Senza titolo'); },500); }
 async function switchTrip(id){
   if (!LIB.trips[id]) return; clearTimeout(saveTimer); if (LIB.current && LIB.trips[LIB.current]) flushSave();
   pause(); LIB.current=id; libWrite(); const prev={...P};
@@ -2318,31 +2365,23 @@ async function pickAudio(){
   }
   return null;
 }
-async function exportVideo(){
-  if (!TL || !TL.legs.length && !TL.valid.length){ toast(T('Aggiungi almeno una tappa.')); return; }
-  if (!window.VideoEncoder){ toast(T('Per esportare usa Chrome o Edge aggiornati.'), 6000); return; }
-  pause(); exporting=true; cancelExport=false;
-  const modal=$('#modal'); modal.hidden=false; $('#mBar').style.width='0%'; $('#mSub').textContent=T('Preparazione…'); $('#mInfo').innerHTML='&nbsp;';
-  const res=+P.res, fps=+P.fps, short=Math.min(cssW,cssH);
-  try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); await document.fonts.load('650 20px "Inter"'); }catch(e){}
-  setSize(res/short);
+/* ---------- motore unico: disegna il video fotogramma per fotogramma (esportazione e anteprima) ---------- */
+async function renderMovie({ shortSide, fps, audio, onProgress, cancelled }){
+  const short=Math.min(cssW,cssH);
+  setSize(shortSide/short);
   const W=out.width, H=out.height, bitrate=Math.round(W*H*fps*.11);
-  let ok=false;
+  const vcfg=await pickVideoCodec(W,H,fps,bitrate);
+  if (!vcfg) throw new Error(T('il browser non riesce a codificare {0}. Prova una risoluzione più bassa.',W+'×'+H));
+  const aud=audio ? await pickAudio() : null;
+  const muxer=new Mp4Muxer.Muxer({ target:new Mp4Muxer.ArrayBufferTarget(), fastStart:'in-memory', firstTimestampBehavior:'offset',
+    video:{ codec:'avc', width:W, height:H, frameRate:fps },
+    audio: aud ? { codec:aud.mux, numberOfChannels:2, sampleRate:aud.cfg.sampleRate } : undefined });
+  let verr=null; const enc=new VideoEncoder({ output:(c,m)=>muxer.addVideoChunk(c,m), error:e=>verr=e });
+  enc.configure(vcfg);
+  const N=Math.ceil(TL.T*fps), t0=performance.now(); let slow=0;
   try{
-    const vcfg=await pickVideoCodec(W,H,fps,bitrate);
-    if (!vcfg) throw new Error(T('il browser non riesce a codificare {0}. Prova una risoluzione più bassa.',W+'×'+H));
-    const aud=await pickAudio();
-    if (aud && aud.mux==='opus') toast(T('Audio in formato Opus: Instagram potrebbe rifiutarlo. Con Chrome o Edge su Windows/Mac esce in AAC.'),8000);
-    if (music && !aud) toast(T('Il browser non codifica l’audio: video senza musica.'),6000);
-    const muxer=new Mp4Muxer.Muxer({ target:new Mp4Muxer.ArrayBufferTarget(), fastStart:'in-memory', firstTimestampBehavior:'offset',
-      video:{ codec:'avc', width:W, height:H, frameRate:fps },
-      audio: aud ? { codec:aud.mux, numberOfChannels:2, sampleRate:aud.cfg.sampleRate } : undefined });
-    let verr=null; const enc=new VideoEncoder({ output:(c,m)=>muxer.addVideoChunk(c,m), error:e=>verr=e });
-    enc.configure(vcfg);
-    const N=Math.ceil(TL.T*fps), t0=performance.now(); let slow=0;
-    $('#mSub').textContent=`${W}×${H} · ${fps} fps · ${fmtT(TL.T)}`;
     for (let i=0;i<N;i++){
-      if (cancelExport) throw new Error('cancel'); if (verr) throw verr;
+      if (cancelled()) throw new Error('cancel'); if (verr) throw verr;
       const st=stateAt(i/fps);
       if (st.cam){ applyCam(st.cam); lastCamKey=''; }
       map.redraw(); if (await tilesReady(slow>2?120:3000)) slow=0; else slow++; map.redraw();
@@ -2350,21 +2389,37 @@ async function exportVideo(){
       const vf=new VideoFrame(out,{ timestamp:Math.round(i*1e6/fps), duration:Math.round(1e6/fps) });
       enc.encode(vf,{ keyFrame:i%(fps*2)===0 }); vf.close();
       while (enc.encodeQueueSize>6) await wait(4);
-      if (i%3===0){ const p=(i+1)/N, el=(performance.now()-t0)/1000;
-        $('#mBar').style.width=(p*100).toFixed(1)+'%';
-        $('#mInfo').textContent=T('Fotogramma {0} di {1} · mancano circa {2}',i+1,N,fmtT(el/p-el)); await wait(0); }
+      if (i%3===0){ const p=(i+1)/N, el=(performance.now()-t0)/1000; onProgress(p, el/p-el, i+1, N); await wait(0); }
     }
-    $('#mInfo').textContent=T('Finalizzazione…');
     await enc.flush(); enc.close(); if (verr) throw verr;
-    if (aud){ $('#mInfo').textContent=T('Codifica audio…'); await encodeAudio(muxer, TL.T, aud.cfg); }
+    if (aud) await encodeAudio(muxer, TL.T, aud.cfg);
     muxer.finalize();
-    lastVideo={ blob:new Blob([muxer.target.buffer],{type:'video/mp4'}), name:`${slug(P.title)}-${res}p.mp4` };
+  } catch(e){ try{ enc.close(); }catch(_){} throw e; }
+  return { blob:new Blob([muxer.target.buffer],{type:'video/mp4'}), W, H, aud };
+}
+async function exportVideo(){
+  if (!TL || !TL.legs.length && !TL.valid.length){ toast(T('Aggiungi almeno una tappa.')); return; }
+  if (!window.VideoEncoder){ toast(T('Per esportare usa Chrome o Edge aggiornati.'), 6000); return; }
+  pause(); clearTimeout(autoWarmTimer); if (PV.building){ PV.cancel=true; while (PV.building) await wait(50); }
+  exporting=true; cancelExport=false;
+  const modal=$('#modal'); modal.hidden=false; $('#mBar').style.width='0%'; $('#mSub').textContent=T('Preparazione…'); $('#mInfo').innerHTML='&nbsp;';
+  const res=+P.res, fps=+P.fps, short=Math.min(cssW,cssH);
+  try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); await document.fonts.load('650 20px "Inter"'); }catch(e){}
+  let ok=false;
+  try{
+    if (music && !(await pickAudio())) toast(T('Il browser non codifica l’audio: video senza musica.'),6000);
+    $('#mSub').textContent=`${fps} fps · ${fmtT(TL.T)}`;
+    const r=await renderMovie({ shortSide:res, fps, audio:true, cancelled:()=>cancelExport,
+      onProgress:(p,left,i,N)=>{ $('#mBar').style.width=(p*100).toFixed(1)+'%'; $('#mInfo').textContent=T('Fotogramma {0} di {1} · mancano circa {2}',i,N,fmtT(left)); } });
+    if (r.aud && r.aud.mux==='opus') toast(T('Audio in formato Opus: Instagram potrebbe rifiutarlo. Con Chrome o Edge su Windows/Mac esce in AAC.'),8000);
+    lastVideo={ blob:r.blob, name:`${slug(P.title)}-${res}p.mp4` };
     ok=true;
   }catch(err){
     if (err.message!=='cancel') toast(T('Esportazione non riuscita: ')+err.message, 8000);
   }
-  modal.hidden=true; exporting=false; setSize(previewPR()); scheduleBuild(0);
+  modal.hidden=true; exporting=false; setSize(previewPR()); lastCamKey='';
   if (ok) showDone();
+  autoWarm(2000);
 }
 /* ---------- video pronto: condividi o salva ---------- */
 let lastVideo=null, doneURL=null;
@@ -2452,7 +2507,7 @@ $('#btnFull').onclick=toggleFull;
 document.addEventListener('fullscreenchange',()=>setTimeout(fitStage,50));
 document.addEventListener('keydown',e=>{ if (e.key.toLowerCase()==='f' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) toggleFull(); });
 $('#btnCover').onclick=async()=>{
-  if (!TL) return; pause(); exporting=true;
+  if (!TL) return; pause(); clearTimeout(autoWarmTimer); if (PV.building){ PV.cancel=true; while (PV.building) await wait(50); } exporting=true;
   try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); }catch(e){}
   setSize(+P.res/Math.min(cssW,cssH)); const st=stateAt(tNow); if (st.cam) applyCam(st.cam);
   map.redraw(); await tilesReady(8000); map.redraw(); drawOverlay(st);
