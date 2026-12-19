@@ -721,6 +721,7 @@ const SAFE = () => (P.safe && P.format==='9:16') ? { top:cssH*.075, bottom:cssH*
 const pad = () => { const z=SAFE(); return { top:U*(P.banner||P.odometer?7.5:4)+z.top, bottom:U*(P.legLabel?6:3.5)+z.bottom, left:U*3, right:U*3 }; };
 const isChase = () => P.camera==='chase';
 const camPitch = () => isChase() ? Math.max(P.pitch,50) : P.pitch;
+const isDupStop=(a,b)=>a&&b&&a.lat!=null&&b.lat!=null&&hav([a.lon,a.lat],[b.lon,b.lat])<0.8;
 function camFit(coords, maxZoom, extraBottom=0, pitch=P.pitch){
   const pd=pad(); pd.bottom+=extraBottom;
   const c = map.cameraForBounds(boundsOf(coords), { padding:pd, maxZoom });
@@ -752,7 +753,8 @@ function moveDur(a,b){
   return clamp(.35+.22*dz+.3*Math.log2(1+px)+.5*db,.35,1.7)/Math.sqrt(P.speed); }
 async function build(){
   const tok = ++buildTok;
-  const valid = stops.filter(s=>s.lat!=null);
+  // due tappe di fila nello stesso posto creavano una tratta di 0 km: la telecamera si tuffava a livello strada e risaliva
+  const valid = stops.filter(s=>s.lat!=null).filter((s,i,a)=>!(i<a.length-1 && isDupStop(s,a[i+1])));
   if (!valid.length){ TL=null; updateTime(); return; }
   setBusy(T('Calcolo percorsi…'));
   const legs = [];
@@ -766,7 +768,7 @@ async function build(){
   const cp = camPitch();
   for (const L of legs){
     const air = MODES[L.mode].kind==='air';
-    L.fit = camFit(L.coords, 13, 0, isChase()?cp:P.pitch);
+    L.fit = camFit(L.coords, 11.5, 0, isChase()?cp:P.pitch);
     if (P.camera==='follow'){
       const zin = air ? clamp(14-L.fit.z, 0, .8) : 0;
       L.camAt = p => ({ m:merc(pointAt(L,p).p), z:L.fit.z-.2+zin*(1-Math.sin(Math.PI*p)), pitch:P.pitch, bearing:0 });
@@ -1828,7 +1830,7 @@ function renderStops(){
       <button class="ibtn mv up" title="${T('Sposta su')}" ${i===0?'disabled':''}>${svgIcon('chevron-up')}</button><button class="ibtn mv dn" title="${T('Sposta giù')}" ${i===stops.length-1?'disabled':''}>${svgIcon('chevron-down')}</button>
       <button class="ibtn ph" title="${T('Aggiungi foto')}">${svgIcon('camera')}</button><button class="ibtn del" title="${T('Elimina')}">${svgIcon('trash-2')}</button>
       <input type="file" accept="image/*" multiple hidden></div>
-      <div class="coords ${s.lat==null&&s.name?'warn':''}"><span>${s.lat!=null?`${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`:(s.name?T('Scegli un risultato dalla lista'):'')}</span>${P.dates?'<input type="date" class="sdate" title="Data (facoltativa)">':''}</div>
+      <div class="coords ${(s.lat==null&&s.name)||isDupStop(stops[i-1],s)?'warn':''}"><span>${isDupStop(stops[i-1],s)?T('Stesso posto della tappa precedente: verrà saltata nel video'):s.lat!=null?`${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`:(s.name?T('Scegli un risultato dalla lista'):'')}</span>${P.dates?'<input type="date" class="sdate" title="Data (facoltativa)">':''}</div>
       <div class="extra"><input class="snote" maxlength="140" placeholder="${T('Una frase per questa tappa (facoltativa)')}"><select class="slm" title="${T('Monumento 3D')}">${[['auto','🏛 '+T('Auto')],['none',T('Nessuno')],...Object.entries(LANDMARKS).map(([k,l])=>[k,T(l)])].map(([k,l])=>`<option value="${k}">${k==='auto'&&s.lat!=null?'🏛 '+T('Auto')+' ('+T(LANDMARKS[autoLandmark(s)])+')':l}</option>`).join('')}</select>${(s.mode==='plane'&&i<stops.length-1)||(i>0&&stops[i-1].mode==='plane')?`<input class="siata" maxlength="3" title="${T('Codice aeroporto (vuoto = automatico)')}" placeholder="${s.lat!=null?(nearestAirport(s.lat,s.lon)||'IATA'):'IATA'}">`:''}</div>
       ${s.photos.length?`<div class="thumbs">${s.photos.map((p,k)=>`<div class="thumb" style="background-image:url('${p.src}')"><button data-k="${k}" title="${T('Rimuovi')}">×</button></div>`).join('')}</div>`:''}`;
     const inp=c.querySelector('.sname'); inp.value=s.name;
@@ -2031,7 +2033,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 9';
+const APP_VER='19.12.2026 · 10';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
