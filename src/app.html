@@ -179,6 +179,7 @@ h3:first-child{margin-top:2px}
   .ptitle,.sp,#btnUndo,#btnRedo,#btnInstall,#btnShare{display:none!important}
   .tripbtn{flex:1 1 auto;min-width:0;max-width:none!important;height:38px}
   .dhead{padding:12px 14px!important}
+  #dImport .lbl,#dBackup .lbl{display:none}
   .dgrid{grid-template-columns:minmax(0,1fr)!important;padding:12px 12px 30px!important}
   .tnew{display:none!important}
   .tcard canvas{aspect-ratio:16/8}
@@ -234,7 +235,7 @@ h3:first-child{margin-top:2px}
 .dhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:16px 24px;padding-top:max(16px,env(safe-area-inset-top));background:var(--bg);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .dhead .logo{width:36px;height:36px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none}
 .dhead h1{margin:0;font-size:22px;letter-spacing:-.01em;flex:1;min-width:150px}
-.dhead small{display:block;font-size:12.5px;color:var(--mut);font-weight:500;letter-spacing:0}
+.dhead small{display:block;white-space:pre-line;font-size:12.5px;color:var(--mut);font-weight:500;letter-spacing:0}
 .dsearch{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:15px var(--font);background:#fff;color:#15171c;min-width:0;flex:1 1 200px;max-width:300px}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;padding:18px 24px 40px;max-width:1400px;margin:0 auto}
 .tcard{background:#fff;color:#15171c;border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;transition:box-shadow .15s,transform .15s;display:flex;flex-direction:column;text-align:left;font:inherit;padding:0}
@@ -424,6 +425,9 @@ h3:first-child{margin-top:2px}
     <h1>I miei viaggi<small id="dCount"></small></h1>
     <input class="dsearch" id="dSearch" placeholder="Cerca tra i viaggi…">
     <button class="ibtn" id="dClose" title="Chiudi"><span data-ic="x"></span></button>
+    <button class="btn" id="dImport" title="Importa viaggi da file"><span data-ic="upload"></span><span class="lbl">Importa</span></button>
+    <button class="btn" id="dBackup" title="Esporta tutti i viaggi in un file (backup)"><span data-ic="download"></span><span class="lbl">Esporta tutti</span></button>
+    <input type="file" id="dFile" accept=".json,application/json" multiple hidden>
     <button class="btn primary" id="dNew"><span data-ic="plus"></span><span class="lbl">Nuovo viaggio</span></button>
   </div>
   <div class="dgrid" id="dGrid"></div>
@@ -1993,7 +1997,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 6';
+const APP_VER='19.12.2026 · 7';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2055,7 +2059,7 @@ function renderDash(){
   const ids=LIB.order.filter(id=>{ const t=LIB.trips[id]; if (!t) return false; if (!q) return true;
       return ((t.P&&t.P.title)||'').toLowerCase().includes(q) || ((t.P&&t.P.subtitle)||'').toLowerCase().includes(q) || (t.stops||[]).some(s=>(s.name||'').toLowerCase().includes(q)); })
     .sort((a,b)=>(LIB.trips[b].updated||0)-(LIB.trips[a].updated||0));
-  $('#dCount').textContent=T(LIB.order.length===1?'{0} viaggio salvato in questa app':'{0} viaggi salvati in questa app',LIB.order.length)+' · v'+APP_VER;
+  $('#dCount').textContent=T(LIB.order.length===1?'{0} viaggio salvato in questa app':'{0} viaggi salvati in questa app',LIB.order.length)+'\nv'+APP_VER;
   const g=$('#dGrid');
   g.innerHTML=(q?'':`<button class="tcard tnew" id="dNew2"><div>${svgIcon('plus')}${esc(T('Nuovo viaggio'))}</div></button>`)+
     ids.map(id=>{ const t=LIB.trips[id], st=tripStats(t);
@@ -2063,7 +2067,7 @@ function renderDash(){
         <div class="tmeta">${esc([t.P&&t.P.subtitle, T(st.n===1?'{0} tappa':'{0} tappe',st.n), st.km?(st.approx?'≈ ':'')+fmtDist(st.km):''].filter(Boolean).join(' · '))}</div>
         <div class="tmodes">${st.modes.map(m=>MODES[m]?svgIcon(MODES[m].ic):'').join('')}</div></div>
         <div class="tfoot">${id===LIB.current?`<span class="tcur">${esc(T('Aperto ora'))}</span>`:`<span>${esc(ago(t.updated))}</span>`}<span class="sp2"></span>
-          <button class="ibtn" data-act="ren" title="${esc(T('Rinomina'))}">${svgIcon('pencil')}</button><button class="ibtn" data-act="dup" title="${esc(T('Duplica viaggio'))}">${svgIcon('copy')}</button><button class="ibtn" data-act="del" title="${esc(T('Elimina viaggio'))}">${svgIcon('trash-2')}</button></div></div>`; }).join('')+
+          <button class="ibtn" data-act="ren" title="${esc(T('Rinomina'))}">${svgIcon('pencil')}</button><button class="ibtn" data-act="exp" title="${esc(T('Esporta viaggio su file'))}">${svgIcon('download')}</button><button class="ibtn" data-act="dup" title="${esc(T('Duplica viaggio'))}">${svgIcon('copy')}</button><button class="ibtn" data-act="del" title="${esc(T('Elimina viaggio'))}">${svgIcon('trash-2')}</button></div></div>`; }).join('')+
     (ids.length||!q?'':`<div class="dempty">${esc(T('Nessun viaggio trovato'))}</div>`);
   requestAnimationFrame(()=>g.querySelectorAll('.tcard[data-id]').forEach(c=>drawSketch(c.querySelector('canvas'),LIB.trips[c.dataset.id])));
   g.querySelectorAll('.tcard[data-id]').forEach(c=>{ const id=c.dataset.id;
@@ -2079,6 +2083,9 @@ async function dashAct(act,id){
   const t=LIB.trips[id]; if (!t) return;
   if (act==='ren'){ const n=prompt(T('Nuovo nome del viaggio'), (t.P&&t.P.title)||''); if (n==null || !n.trim()) return;
     t.P.title=n.trim(); t.updated=Date.now(); if (id===LIB.current){ P.title=t.P.title; syncUI(); renderTrips(); } libWrite(); renderDash(); }
+  if (act==='exp'){ if (id===LIB.current){ clearTimeout(saveTimer); flushSave(); }
+    download(new Blob([JSON.stringify(LIB.trips[id])],{type:'application/json'}), slug(t.P&&t.P.title)+'.routereel.json');
+    toast(T('Viaggio esportato: lo trovi nella cartella Download.'),5000); return; }
   if (act==='dup'){ if (id===LIB.current) flushSave(); const c=JSON.parse(JSON.stringify(LIB.trips[id])); c.P.title=(c.P.title||T('Viaggio'))+' '+T('(copia)'); c.updated=Date.now(); libAdd(c,true); libWrite(); renderDash(); toast(T('Viaggio duplicato.')); }
   if (act==='del'){ if (!confirm(T('Eliminare “{0}”? L’operazione non si può annullare.',(t.P&&t.P.title)||T('questo viaggio')))) return;
     delete LIB.trips[id]; LIB.order=LIB.order.filter(x=>x!==id);
@@ -2087,6 +2094,25 @@ async function dashAct(act,id){
     libWrite(); renderDash(); toast(T('Viaggio eliminato.')); }
 }
 $('#dClose').onclick=closeDash;
+$('#dImport').onclick=()=>$('#dFile').click();
+$('#dBackup').onclick=()=>{ if (LIB.current){ clearTimeout(saveTimer); flushSave(); }
+  const d=new Date(), day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const o={ routereel:'backup', v:1, date:d.toISOString(), trips:LIB.order.map(id=>LIB.trips[id]).filter(Boolean) };
+  download(new Blob([JSON.stringify(o)],{type:'application/json'}), `routereel-backup-${day}.json`);
+  toast(T('Backup di {0} viaggi salvato nella cartella Download.',o.trips.length),5000); };
+$('#dFile').onchange=async e=>{ const files=[...e.target.files]; e.target.value=''; if (!files.length) return;
+  if (LIB.current){ clearTimeout(saveTimer); flushSave(); }
+  const have=new Set(Object.values(LIB.trips).map(t=>JSON.stringify({P:t.P&&t.P.title,s:(t.stops||[]).map(x=>[x.lat,x.lon,x.mode])})));
+  let added=0, same=0, bad=0;
+  for (const f of files){ try{ const o=JSON.parse(await f.text());
+      const list = o && o.routereel==='backup' && Array.isArray(o.trips) ? o.trips : [o];
+      for (const t of list){ if (!t || !Array.isArray(t.stops)) { bad++; continue; }
+        const key=JSON.stringify({P:t.P&&t.P.title,s:t.stops.map(x=>[x.lat,x.lon,x.mode])}); if (have.has(key)){ same++; continue; } have.add(key);
+        t.P={ ...DEFAULTS, ...(t.P||{}) }; t.updated=Date.now(); libAdd(t,true); added++; }
+    }catch(err){ bad++; } }
+  libWrite(); renderDash();
+  toast([added?T('{0} viaggi importati.',added):'', same?T('{0} già presenti, saltati.',same):'', bad?T('{0} file non validi.',bad):''].filter(Boolean).join(' ')||T('Nessun viaggio da importare.'),6000);
+};
 $('#btnDash').onclick=openDash; $('#dNew').onclick=newTrip; $('#dSearch').oninput=renderDash;
 $('.brand').onclick=openDash; $('.brand').style.cursor='pointer';
 document.addEventListener('keydown',e=>{ if (e.key==='Escape' && !$('#dash').hidden) closeDash(); });
