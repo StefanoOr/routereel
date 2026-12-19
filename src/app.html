@@ -807,7 +807,7 @@ async function build(){
     const D = { intro:P.intro?2.3:.7, arrive:.3, photo:+P.photoDur, summary:P.summary?4:1.2 };
     const segs=[], photos=[], pulses=[]; let t=0, flex=0;
     const hold=(dur,cam)=>{ segs.push({type:'hold',t0:t,t1:t+dur,cam}); t+=dur; };
-    const move=(from,to,fixed)=>{ const raw=moveDur(from,to)*f, dur=fixed||Math.max(raw,.5,.36*Math.abs(from.z-to.z)); if (!fixed && raw>=.5) flex+=dur/f; segs.push({type:'move',t0:t,t1:t+dur,from,to}); t+=dur; };
+    const move=(from,to,fixed)=>{ const raw=moveDur(from,to)*f, dur=fixed||Math.max(raw,.5,.45*Math.abs(from.z-to.z)); if (!fixed && raw>=.5) flex+=dur/f; segs.push({type:'move',t0:t,t1:t+dur,from,to}); t+=dur; };
     const showPhotos=(s,cam)=>{
       const ims=s.photos.map(p=>p.img), note=(s.note||'').trim();
       if (!ims.length){ if (note){ photos.push({t0:t,t1:t+2.2,imgs:[],cap:s.name,note}); hold(2.2,cam); } return; }
@@ -1364,7 +1364,7 @@ function screenDir(L,p,w=.014){ // direzione sullo schermo mediata su un tratto,
 const VCACHE=new Map();
 function vehImg(mode,head,pitch,sz,bank){
   const hs=Math.PI/(mode==='plane'?120:72), hq=Math.round(head/hs), bq=Math.round(bank/.04), pq=Math.round(pitch/3);
-  const key=`${mode}|${hq}|${bq}|${pq}|${Math.round(sz*PR)}|${P.color}`;
+  const key=`${mode}|${hq}|${bq}|${pq}|${Math.round(sz)}|${P.color}`;
   let c=VCACHE.get(key); if (c){ VCACHE.delete(key); VCACHE.set(key,c); return c; }
   const im=V3.render(mode,hq*hs,pq*3,sz,0,bq*.04); if (!im) return null;
   c=document.createElement('canvas'); c.width=im.width; c.height=im.height; c.getContext('2d').drawImage(im,0,0);
@@ -1778,7 +1778,7 @@ const PERF = { on:/[?&]debug\b/.test(location.search), n:0, map:0, ov:0, veh:0, 
 window.__perf = PERF;
 function perfHud(){ if (!PERF.on) return; let h=$('#perfHud'); if (!h){ document.body.insertAdjacentHTML('beforeend','<pre id="perfHud" style="position:fixed;left:6px;top:calc(6px + env(safe-area-inset-top));z-index:200;background:rgba(0,0,0,.75);color:#0f0;font:11px/1.35 monospace;padding:6px 8px;border-radius:8px;pointer-events:none;margin:0"></pre>'); h=$('#perfHud'); }
   const n=Math.max(1,PERF.n), f=x=>(x/n).toFixed(1);
-  h.textContent=`fps ${(1000/(PERF.gap/n||16)).toFixed(0)}  scatti>50ms ${PERF.long}\nmappa ${f(PERF.map)}ms  overlay ${f(PERF.ov)}ms\nmezzo 3D ${f(PERF.veh)}ms  max ${PERF.maxGap.toFixed(0)}ms\nPR ${PR}  ${cssW}x${cssH}  tile ${map.areTilesLoaded()?'ok':'…'}`; }
+  h.textContent=`fps ${(1000/(PERF.gap/n||16)).toFixed(0)}  scatti>50ms ${PERF.long}\nmappa ${f(PERF.map)}ms  overlay ${f(PERF.ov)}ms\nmezzo 3D ${f(PERF.veh)}ms  max ${PERF.maxGap.toFixed(0)}ms\nPR ${PR} (adatt. ${aqLevel})  ${cssW}x${cssH}  tile ${map.areTilesLoaded()?'ok':'…'}`; }
 setInterval(()=>{ perfHud(); if (PERF.on){ PERF.n=PERF.map=PERF.ov=PERF.veh=PERF.gap=0; PERF.maxGap=0; } },1000);
 function render(t, sync){
   const st = stateAt(t), t0=performance.now();
@@ -1791,9 +1791,15 @@ function render(t, sync){
 
 /* ===================== loop anteprima ===================== */
 let lastTs = performance.now(), audioCtx = null, audioSrc = null, bufMs = 0, bufShown = false;
+/* qualità adattiva dell'anteprima: se il telefono non sta dietro (sotto ~45 fps), la mappa dell'anteprima
+   viene disegnata a risoluzione un po' più bassa. Il video esportato resta sempre alla qualità piena. */
+let aqSum=0, aqN=0, aqLevel=0; const AQ=[PREVIEW_PR, Math.max(.8,PREVIEW_PR*.8), Math.max(.7,PREVIEW_PR*.64)];
+function adaptQuality(gap){ if (exporting || warming || bufShown) return; aqSum+=Math.min(gap,120); aqN++;
+  if (aqN<45) return; const avg=aqSum/aqN; aqSum=0; aqN=0;
+  if (avg>22 && aqLevel<AQ.length-1){ aqLevel++; while (aqLevel<AQ.length-1 && AQ[aqLevel]>=PR) aqLevel++; if (AQ[aqLevel]<PR){ setSize(AQ[aqLevel]); PERF.aq=AQ[aqLevel]; } } }
 function frame(ts){
   const gap=ts-lastTs, dt = Math.min(.1,gap/1000); lastTs = ts;
-  if (playing){ PERF.gap+=gap; if (gap>PERF.maxGap) PERF.maxGap=gap; if (gap>50) PERF.long++; }
+  if (playing){ PERF.gap+=gap; if (gap>PERF.maxGap) PERF.maxGap=gap; if (gap>50) PERF.long++; adaptQuality(gap); }
   if (!exporting && !warming){
     if (playing && TL){
       const missing = !map.areTilesLoaded();
@@ -1868,6 +1874,7 @@ function fitStage(){
   $('#stage').style.transform=`scale(${k})`;
   $('#stageWrap').style.width=cssW*k+'px'; $('#stageWrap').style.height=cssH*k+'px';
 }
+function previewPR(){ return AQ[aqLevel]; }
 function setSize(pr){
   PR = pr; out.width=Math.round(cssW*PR/2)*2; out.height=Math.round(cssH*PR/2)*2;
   out.style.width=cssW+'px'; out.style.height=cssH+'px';
@@ -1876,7 +1883,7 @@ function setSize(pr){
 function setFormat(){
   [cssW,cssH]=FORMATS[P.format]; U=Math.min(cssW,cssH)/30;
   const st=$('#stage'); st.style.width=cssW+'px'; st.style.height=cssH+'px';
-  setSize(PREVIEW_PR); fitStage();
+  setSize(previewPR()); fitStage();
 }
 window.addEventListener('resize', fitStage);
 
@@ -2101,7 +2108,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 16';
+const APP_VER='19.12.2026 · 17';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2356,7 +2363,7 @@ async function exportVideo(){
   }catch(err){
     if (err.message!=='cancel') toast(T('Esportazione non riuscita: ')+err.message, 8000);
   }
-  modal.hidden=true; exporting=false; setSize(PREVIEW_PR); scheduleBuild(0);
+  modal.hidden=true; exporting=false; setSize(previewPR()); scheduleBuild(0);
   if (ok) showDone();
 }
 /* ---------- video pronto: condividi o salva ---------- */
@@ -2449,7 +2456,7 @@ $('#btnCover').onclick=async()=>{
   try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); }catch(e){}
   setSize(+P.res/Math.min(cssW,cssH)); const st=stateAt(tNow); if (st.cam) applyCam(st.cam);
   map.redraw(); await tilesReady(8000); map.redraw(); drawOverlay(st);
-  out.toBlob(b=>{ download(b, `${slug(P.title)}-copertina.png`); exporting=false; setSize(PREVIEW_PR); toast(T('Copertina salvata.')); }, 'image/png');
+  out.toBlob(b=>{ download(b, `${slug(P.title)}-copertina.png`); exporting=false; setSize(previewPR()); toast(T('Copertina salvata.')); }, 'image/png');
 };
 $('#mCancel').onclick=()=>{ cancelExport=true; };
 
