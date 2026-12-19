@@ -25,6 +25,8 @@ Hai presente quei video in cui un aereo vola sulla mappa da una città all’alt
 ## Pensata per Instagram e TikTok
 Formato verticale 9:16, testi lontani dai pulsanti di Instagram, statistiche animate in stile *Wrapped* e una domanda finale per invitare a commentare.
 
+**Intro e finale a scelta:** 5 stili di intro (Classico, Poster, Biglietto aereo, Minimal, Cinema) e 5 di finale (Scheda, Numeri grandi, Passaporto con timbri, Minimal, Saluto), con scritta sopra il titolo e frase di chiusura personalizzabili.
+
 <p align="center"><img src="docs/instagram.png" width="900" alt="Cinque fotogrammi di un video: il percorso sulla mappa, le schede con i km percorsi, i mezzi usati, la tratta più lunga e il riepilogo finale con la domanda Dove vado nel 2027?"></p>
 
 ## Anche sul telefono

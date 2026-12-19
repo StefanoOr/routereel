@@ -14,3 +14,19 @@ Senza titolo|Untitled|Sin título|Sans titre|Ohne Titel|Sem título|Без на�
 Eliminare “{0}”? L’operazione non si può annullare.|Delete “{0}”? This can’t be undone.|¿Eliminar «{0}»? No se puede deshacer.|Supprimer « {0} » ? Action irréversible.|„{0}“ löschen? Das kann nicht rückgängig gemacht werden.|Excluir “{0}”? Não é possível desfazer.|Удалить «{0}»? Отменить будет нельзя.|删除“{0}”？此操作无法撤销。|“{0}” हटाएँ? इसे वापस नहीं किया जा सकता।|حذف “{0}”؟ لا يمكن التراجع عن ذلك.|「{0}」を削除しますか？元に戻せません。
 Memoria piena: elimina qualche foto o viaggio.|Storage full: delete some photos or trips.|Almacenamiento lleno: elimina fotos o viajes.|Stockage plein : supprimez des photos ou des voyages.|Speicher voll: lösche Fotos oder Reisen.|Armazenamento cheio: exclua fotos ou viagens.|Память заполнена: удалите фото или поездки.|存储已满：请删除一些照片或旅行。|स्टोरेज भरा: कुछ फ़ोटो या यात्राएँ हटाएँ।|التخزين ممتلئ: احذف بعض الصور أو الرحلات.|容量不足：写真や旅を削除してください。
 Chiudi|Close|Cerrar|Fermer|Schließen|Fechar|Закрыть|关闭|बंद करें|إغلاق|閉じる
+Stile dell’intro|Intro style|Estilo de la intro|Style de l’intro|Intro-Stil|Estilo da intro|Стиль заставки|片头样式|इंट्रो की शैली|نمط المقدمة|イントロのスタイル
+Scritta sopra il titolo (es. RECAP 2026)|Text above the title (e.g. RECAP 2026)|Texto sobre el título (p. ej. RECAP 2026)|Texte au-dessus du titre (ex. RECAP 2026)|Text über dem Titel (z. B. RECAP 2026)|Texto acima do título (ex. RECAP 2026)|Надпись над заголовком (напр. RECAP 2026)|标题上方的文字（如 RECAP 2026）|शीर्षक के ऊपर लिखा (जैसे RECAP 2026)|نص فوق العنوان (مثل RECAP 2026)|タイトルの上の文字（例：RECAP 2026）
+Stile del finale|Ending style|Estilo del final|Style de la fin|Abspann-Stil|Estilo do final|Стиль концовки|片尾样式|अंत की शैली|نمط الختام|エンディングのスタイル
+Frase di chiusura (es. Alla prossima!)|Closing line (e.g. See you next time!)|Frase final (p. ej. ¡Hasta la próxima!)|Phrase de fin (ex. À la prochaine !)|Schlusssatz (z. B. Bis zum nächsten Mal!)|Frase final (ex. Até a próxima!)|Финальная фраза (напр. До встречи!)|结束语（如 下次见！）|समापन पंक्ति (जैसे फिर मिलेंगे!)|عبارة الختام (مثل إلى اللقاء!)|締めの言葉（例：また次回！）
+Poster|Poster|Póster|Affiche|Poster|Pôster|Постер|海报|पोस्टर|ملصق|ポスター
+Biglietto|Ticket|Billete|Billet|Ticket|Bilhete|Билет|机票|टिकट|تذكرة|チケット
+Minimal|Minimal|Minimal|Minimal|Minimal|Minimal|Минимал|极简|मिनिमल|بسيط|ミニマル
+Scheda|Card|Tarjeta|Carte|Karte|Cartão|Карточка|卡片|कार्ड|بطاقة|カード
+Numeri grandi|Big numbers|Números grandes|Grands chiffres|Große Zahlen|Números grandes|Крупные цифры|大数字|बड़े अंक|أرقام كبيرة|大きな数字
+Passaporto|Passport|Pasaporte|Passeport|Reisepass|Passaporte|Паспорт|护照|पासपोर्ट|جواز السفر|パスポート
+Saluto|Goodbye|Despedida|Au revoir|Abschied|Despedida|Прощание|告别|विदाई|وداع|お別れ
+Carta d’imbarco|Boarding pass|Tarjeta de embarque|Carte d’embarquement|Bordkarte|Cartão de embarque|Посадочный талон|登机牌|बोर्डिंग पास|بطاقة صعود|搭乗券
+Un viaggio di|A journey through|Un viaje por|Un voyage à travers|Eine Reise durch|Uma viagem por|Путешествие|一段旅程|एक सफ़र|رحلة عبر|旅の記録
+miglia percorse|miles travelled|millas recorridas|miles parcourus|Meilen gereist|milhas percorridas|миль пройдено|英里旅程|मील की यात्रा|ميلًا مقطوعة|マイルの旅
+km percorsi|km travelled|km recorridos|km parcourus|km gereist|km percorridos|км пройдено|公里旅程|किमी की यात्रा|كم مقطوعة|kmの旅
+Alla prossima!|See you next time!|¡Hasta la próxima!|À la prochaine !|Bis zum nächsten Mal!|Até a próxima!|До встречи!|下次见！|फिर मिलेंगे!|إلى اللقاء!|また次回！
