@@ -136,6 +136,14 @@ h3:first-child{margin-top:2px}
 .play svg.i{width:18px;height:18px}
 #scrub{flex:1;accent-color:var(--acc)}
 .time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12.5px;width:40px}
+#prep{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;background:rgba(15,17,22,.82);color:#fff;border-radius:14px;padding:9px 14px 10px;min-width:210px;max-width:86%;font:600 13px var(--font);box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none;transition:opacity .3s}
+#prep[hidden]{display:none}
+#prep .pl{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#prep .pb{height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:7px;overflow:hidden}
+#prep .pb i{display:block;height:100%;width:0;background:var(--acc);border-radius:2px;transition:width .2s}
+#prep.done .pb{display:none}
+#prep svg{width:15px;height:15px;flex:none}
+#btnPlay.wait{opacity:.85}
 #busy{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px;min-width:120px}
 .spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 /* modal + toast */
@@ -404,7 +412,7 @@ h3:first-child{margin-top:2px}
   </aside>
 
   <main class="preview">
-    <div id="viewport"><div id="stageWrap"><div id="stage"><div id="map"></div><canvas id="out"></canvas></div></div></div>
+    <div id="viewport"><div id="prep" hidden><div class="pl"><span class="pi"></span><span class="pt"></span></div><div class="pb"><i></i></div></div><div id="stageWrap"><div id="stage"><div id="map"></div><canvas id="out"></canvas></div></div></div>
     <div class="player">
       <button class="play" id="btnPlay" title="Riproduci (spazio)"><span data-ic="play"></span></button>
       <button class="ibtn" id="btnRestart" title="Dall’inizio"><span data-ic="rotate-ccw"></span></button>
@@ -644,7 +652,7 @@ function applyMapLabels(){
   }
 }
 function setMapStyle(){ mapErr = 0; warmKey=''; lastCamKey=''; map.setStyle(STYLES[P.style].url, { diff:false }); }
-map.on('style.load', ()=>{ lastCamKey=''; });
+map.on('style.load', ()=>{ lastCamKey=''; autoWarm(1200); });
 
 /* ===================== geometria ===================== */
 const rad = d => d*Math.PI/180;
@@ -845,6 +853,7 @@ async function build(){
   tNow = Math.min(tNow, TL.T);
   setBusy(legs.some(l=>l.fallback) ? T('⚠ percorso stradale non trovato: linea diretta') : '');
   updateLegKm(); updateTime(); needsDraw = true;
+  autoWarm();
 }
 let buildTimer;
 function scheduleBuild(ms=250){ clearTimeout(buildTimer); buildTimer=setTimeout(build, ms); save(); }
@@ -1799,11 +1808,18 @@ function fmtT(s){ s=Math.max(0,s); return `${Math.floor(s/60)}:${String(Math.flo
 function updateTime(){ const T=TL?TL.T:0; $('#tCur').textContent=fmtT(tNow); $('#tTot').textContent=fmtT(T);
   if (!scrubbing) $('#scrub').value = T ? Math.round(tNow/T*1000) : 0; }
 function setPlayIcon(){ $('#btnPlay').innerHTML = svgIcon(playing?'pause':'play'); }
-let warmKey='', warming=false;
+let warmKey='', warming=false, warmAbort=false, playAfterWarm=false, autoWarmTimer=0, prepHide=0;
+function setPrep(f){ const el=$('#prep'); if (!el) return; clearTimeout(prepHide);
+  if (f==null){ el.hidden=true; return; }
+  el.hidden=false; el.classList.toggle('done', f==='done');
+  if (f==='done'){ el.querySelector('.pi').innerHTML=svgIcon('check'); el.querySelector('.pt').textContent=T('Mappa pronta: premi Play'); prepHide=setTimeout(()=>{ el.hidden=true; },1600); }
+  else { el.querySelector('.pi').innerHTML=svgIcon('loader','i spin'); el.querySelector('.pt').textContent=T('Preparo la mappa… {0}%',Math.round(f*100)); el.querySelector('.pb i').style.width=Math.round(f*100)+'%'; } }
+const warmKeyNow = () => JSON.stringify([P.style,P.format,P.globe,P.terrain,P.pitch,P.camera,P.icons,P.color,P.speed,TL&&TL.T.toFixed(2),TL&&TL.legs.length]);
+function autoWarm(ms=900){ clearTimeout(autoWarmTimer); autoWarmTimer=setTimeout(()=>{ if (TL && !playing && !exporting && !warming && warmKeyNow()!==warmKey) warmTiles(); }, ms); }
 async function warmTiles(){
-  const key=JSON.stringify([P.style,P.format,P.globe,P.terrain,TL.T.toFixed(2),TL.legs.length]);
+  const key=warmKeyNow();
   if (key===warmKey) return true;
-  warming=true;
+  warming=true; warmAbort=false; const myTL=TL; setPrep(0); $('#btnPlay').classList.add('wait');
   // tempi da preparare: ogni 0,5 s, più fitti nei movimenti della telecamera, e ogni volta che lo zoom passa un livello intero
   const ts=new Set(); for (let t=0;t<=TL.T;t+=.5) ts.add(+t.toFixed(2));
   for (const sg of TL.segs){ ts.add(+sg.t0.toFixed(2)); if (sg.type==='move') for (let t=sg.t0;t<sg.t1;t+=.2) ts.add(+t.toFixed(2)); }
@@ -1813,16 +1829,25 @@ async function warmTiles(){
   freezeFrame=true; lastCamKey=''; render(tNow,true);
   try{
     for (let k=0;k<list.length;k++){
+      if (warmAbort || TL!==myTL) throw 'abort';
       const st=stateAt(list[k]); if (st.cam){ applyCam(st.cam); lastCamKey=''; }
       map.redraw(); await tilesReady(2500);
-      setBusy(T('Preparo la mappa… {0}%',Math.round((k+1)/list.length*90)));
+      setPrep((k+1)/list.length*.9);
     }
-    await warmVehicles(f=>setBusy(T('Preparo la mappa… {0}%',90+Math.round(f*10))));
-  } finally { warming=false; setBusy(''); freezeFrame=false; lastCamKey=''; render(tNow,true); }
-  warmKey=key; return true;
+    await warmVehicles(f=>setPrep(.9+f*.1));
+    if (warmAbort || TL!==myTL) throw 'abort';
+    warmKey=key;
+  } catch(e){ if (e!=='abort') throw e; }
+  finally { warming=false; freezeFrame=false; lastCamKey=''; render(tNow,true); $('#btnPlay').classList.remove('wait'); }
+  if (warmKey!==key){ setPrep(null); autoWarm(1500); return false; }   // interrotto: riprova quando sei fermo
+  if (playAfterWarm){ playAfterWarm=false; setPrep(null); startPlaying(); } else setPrep('done');
+  return true;
 }
-async function play(){ if (!TL || warming) return; if (tNow >= TL.T - .05) tNow = 0;
-  await warmTiles(); playing = true; lastTs = performance.now(); setPlayIcon(); startAudio(); }
+async function play(){ if (!TL) return; if (tNow >= TL.T - .05) tNow = 0;
+  if (warming){ playAfterWarm=true; toast(T('Parte appena la mappa è pronta.'),2500); return; }
+  if (warmKeyNow()!==warmKey){ playAfterWarm=true; await warmTiles(); return; }
+  startPlaying(); }
+function startPlaying(){ setPrep(null); playing = true; lastTs = performance.now(); setPlayIcon(); startAudio(); }
 function pause(){ playing = false; setPlayIcon(); stopAudio(); bufMs=0; if (bufShown){ setBusy(''); bufShown=false; } }
 function startAudio(){ if (!music) return; try{
   audioCtx = audioCtx || new AudioContext(); audioCtx.resume();
@@ -1830,7 +1855,7 @@ function startAudio(){ if (!music) return; try{
   audioSrc.connect(audioCtx.destination); audioSrc.start(0, tNow % music.buffer.duration); } catch(e){} }
 function stopAudio(){ try{ audioSrc && audioSrc.stop(); }catch(e){} audioSrc = null; }
 let scrubbing = false;
-$('#scrub').addEventListener('input', e => { scrubbing = true; if (TL){ tNow = e.target.value/1000*TL.T; if (playing){ stopAudio(); startAudio(); } updateTime(); } });
+$('#scrub').addEventListener('input', e => { if (warming) warmAbort=true; scrubbing = true; if (TL){ tNow = e.target.value/1000*TL.T; if (playing){ stopAudio(); startAudio(); } updateTime(); } });
 $('#scrub').addEventListener('change', () => scrubbing = false);
 $('#btnPlay').onclick = () => playing ? pause() : play();
 $('#btnRestart').onclick = () => { tNow = 0; if (playing){ stopAudio(); startAudio(); } updateTime(); };
@@ -1996,6 +2021,7 @@ $('#fileTrack').onchange=async e=>{
 /* ===================== UI: impostazioni ===================== */
 const REBUILD = new Set(['safe','wrapped','photoLayout','dates','duration','terrain','globe','camera','pitch','speed','photoDur','intro','summary','format','banner','odometer','legLabel']);
 function onSetting(k){
+  setTimeout(()=>autoWarm(1200),0);
   if (TL && !restoring && ['introStyle','kicker','outroStyle','outroText'].includes(k)){ pause();
     const intro=k==='introStyle'||k==='kicker', need = intro ? !P.intro : !P.summary; if (intro) P.intro=true; else P.summary=true;
     Promise.resolve(need?build():0).then(()=>{ if (!TL) return; tNow = intro ? Math.min(1.1,TL.D.intro*.5) : Math.min(TL.T-.05,TL.sumT0+2.2); updateTime(); syncUI(); }); }
@@ -2075,7 +2101,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 15';
+const APP_VER='19.12.2026 · 16';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
