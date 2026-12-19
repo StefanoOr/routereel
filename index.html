@@ -4004,8 +4004,13 @@ $('#btnMore').onclick=openSheet; $('.sheetbg').onclick=closeSheet;
 $('#btnPv').onclick=()=>{ document.body.classList.remove('pvMini'); document.body.classList.toggle('pvBig'); $('#btnPv').innerHTML=svgIcon(document.body.classList.contains('pvBig')?'minimize-2':'maximize-2'); setTimeout(fitStage,230); };
 // telefono: scorrendo la lista, l'anteprima si rimpicciolisce per lasciare spazio sotto
 { let tick=false;
-  const upd=()=>{ tick=false; if (!matchMedia('(max-width:900px)').matches || document.body.classList.contains('pvBig')) return;
-    const y=window.scrollY; if (y>40) document.body.classList.add('pvMini'); else if (y<8) document.body.classList.remove('pvMini'); };
+  let lock=0;
+  const upd=()=>{ tick=false; const B=document.body; if (!matchMedia('(max-width:900px)').matches || B.classList.contains('pvBig')) return;
+    if (performance.now()<lock) return;                         // pausa dopo ogni cambio: evita il su e giù
+    const ae=document.activeElement; if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return; // tastiera aperta: non toccare l'anteprima
+    const y=window.scrollY, room=document.documentElement.scrollHeight-window.innerHeight, delta=window.innerHeight*.16;
+    if (!B.classList.contains('pvMini') && y>40 && room>delta+80){ B.classList.add('pvMini'); lock=performance.now()+450; }
+    else if (B.classList.contains('pvMini') && y<8){ B.classList.remove('pvMini'); lock=performance.now()+450; } };
   window.addEventListener('scroll',()=>{ if (!tick){ tick=true; requestAnimationFrame(upd); } },{passive:true});
   if (window.ResizeObserver) new ResizeObserver(()=>cssW&&fitStage()).observe($('#viewport'));
 }
