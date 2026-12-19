@@ -4008,7 +4008,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 11';
+const APP_VER='19.12.2026 · 12';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -4312,7 +4312,8 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)){
   const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg=>{ setInterval(()=>reg.update().catch(()=>{}), 30*60*1000); }).catch(()=>{});
   // nuova versione installata mentre l'app è aperta: avviso con pulsante per aggiornare
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if (!hadCtrl || $('#updBar')) return;
+  navigator.serviceWorker.addEventListener('controllerchange',async()=>{ if (!hadCtrl || $('#updBar')) return;
+    try{ const v=(await fetch('./?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text())).match(/APP_VER='([^']+)'/); if (!v || v[1]===APP_VER) return; }catch(e){ return; } // avvisa solo se la versione è davvero diversa
     document.body.insertAdjacentHTML('beforeend',`<div id="updBar" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:120;background:#15171c;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;font:600 14px var(--font);box-shadow:0 10px 30px rgba(0,0,0,.3);white-space:nowrap">${esc(T('Nuova versione disponibile'))}<button style="border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 14px var(--font);padding:8px 14px">${esc(T('Aggiorna'))}</button></div>`);
     $('#updBar button').onclick=()=>{ if (LIB.current){ clearTimeout(saveTimer); flushSave(); } libQueue.then(()=>location.reload()); };
   });
