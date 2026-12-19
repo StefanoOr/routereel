@@ -1983,6 +1983,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
+const APP_VER='19.12.2026 · 4';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2044,7 +2045,7 @@ function renderDash(){
   const ids=LIB.order.filter(id=>{ const t=LIB.trips[id]; if (!t) return false; if (!q) return true;
       return ((t.P&&t.P.title)||'').toLowerCase().includes(q) || ((t.P&&t.P.subtitle)||'').toLowerCase().includes(q) || (t.stops||[]).some(s=>(s.name||'').toLowerCase().includes(q)); })
     .sort((a,b)=>(LIB.trips[b].updated||0)-(LIB.trips[a].updated||0));
-  $('#dCount').textContent=T(LIB.order.length===1?'{0} viaggio salvato in questa app':'{0} viaggi salvati in questa app',LIB.order.length);
+  $('#dCount').textContent=T(LIB.order.length===1?'{0} viaggio salvato in questa app':'{0} viaggi salvati in questa app',LIB.order.length)+' · v'+APP_VER;
   const g=$('#dGrid');
   g.innerHTML=(q?'':`<button class="tcard tnew" id="dNew2"><div>${svgIcon('plus')}${esc(T('Nuovo viaggio'))}</div></button>`)+
     ids.map(id=>{ const t=LIB.trips[id], st=tripStats(t);
