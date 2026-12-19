@@ -6,7 +6,7 @@ NM = os.path.join(ROOT, 'node_modules')
 rd = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 s = rd(ROOT, 'src', 'app.html')
 names = set(re.findall(r"(?:svgIcon\(|data-ic=\"|ic:')([a-z0-9-]+)", s))
-names |= {'ellipsis-vertical', 'maximize-2', 'minimize-2', 'chevron-up', 'chevron-down', 'share-2', 'camera', 'grip-vertical', 'loader', 'pause', 'play'}
+names |= {'globe', 'ellipsis-vertical', 'maximize-2', 'minimize-2', 'chevron-up', 'chevron-down', 'share-2', 'camera', 'grip-vertical', 'loader', 'pause', 'play'}
 icons = {}
 for n in sorted(names):
     p = os.path.join(NM, 'lucide-static', 'icons', n + '.svg')
@@ -26,6 +26,7 @@ def airports_str(path):
 import base64 as _b64
 FLAGDIR=os.path.join(ROOT,'src','assets','')
 rep = {
+    '{{I18N_JSON}}':   open(os.path.join(ROOT,'src','assets','i18n.json'),encoding='utf-8').read(),
     '{{FLAGS_PNG}}':   _b64.b64encode(open(FLAGDIR+'flags.png','rb').read()).decode(),
     '{{FLAGS_JSON}}':  open(FLAGDIR+'flags.json').read(),
     '{{AIRPORTS}}':     airports_str(os.path.join(NM, 'airports-json', 'data', 'airports.json')),

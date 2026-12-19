@@ -39,7 +39,8 @@ Apri il sito dal telefono e installala come un’app:
 - 📸 **Foto alle tappe**, anche più foto insieme a mosaico, e **una frase** per ogni posto
 - 🔁 **Scali** (es. Cagliari ✈️ Milano 🚆 Mendrisio) e **codici degli aeroporti** (CAG → LIN)
 - 🇮🇹 **Bandiere** accanto alle città e conteggio dei **Paesi visitati**
-- 🏛️ **Monumenti 3D** che spuntano alle tappe: Colosseo a Roma, Duomo a Milano, montagne in Svizzera, fari sulle città di mare…
+- 🏛️ **26 monumenti 3D** che spuntano alle tappe: Colosseo, Duomo di Milano, Torre Eiffel, Statua della Libertà, Sagrada Família, Burj Khalifa, Opera di Sydney, Piramidi, Taj Mahal, Golden Gate… più montagne, fari e città
+- 🌐 **11 lingue**: italiano, inglese, spagnolo, francese, tedesco, portoghese, russo, cinese, hindi, arabo e giapponese (anche i testi del video)
 - 🖼️ **Foto di copertina** sfocata dietro il titolo iniziale
 - 🌍 Mappe a colori, chiare, scure, **satellite**, con **montagne in 3D** o con la **Terra curva**
 - 🎬 Camera che **segue il mezzo** o **lo insegue in 3D**, durata automatica o fissa (15, 30, 60 secondi)
@@ -56,6 +57,9 @@ Apri il sito dal telefono e installala come un’app:
 **Quale browser?** Chrome o Edge sul computer; Chrome su Android; Safari aggiornato su iPhone.
 **Vedo “La mappa 3D non può partire”?** Il browser ha la grafica 3D disattivata: in Chrome vai su Impostazioni → Sistema → attiva “Usa l’accelerazione grafica” e riavvia.
 
+## 🇬🇧 In English
+**RouteReel turns your trips into an animated map video, ready for Instagram.** Type your stops, pick plane, train or car for each leg and press *Export video*: you get an MP4 with 3D vehicles, landmarks, flags, photos, music and a Wrapped-style summary. Free, no sign-up, works on computer and phone, in 11 languages. 👉 [Try it](https://stefanoor.github.io/routereel/)
+
 ---
 
 ## Per sviluppatori
@@ -66,5 +70,5 @@ npm install
 python3 build.py   # rigenera index.html
 ```
 
-Crediti: mappe © [OpenStreetMap](https://www.openstreetmap.org/copyright), [CARTO](https://carto.com/attributions), [OpenFreeMap](https://openfreemap.org), Esri · ricerca luoghi Nominatim · percorsi OSRM / FOSSGIS · aeroporti OurAirports (pubblico dominio) · librerie MapLibre GL (BSD-3), three.js (MIT), mp4-muxer (MIT), Lucide (ISC), bandiere flag-icons (MIT).
+Crediti: mappe © [OpenStreetMap](https://www.openstreetmap.org/copyright), [CARTO](https://carto.com/attributions), [OpenFreeMap](https://openfreemap.org), Esri · ricerca luoghi Nominatim · percorsi OSRM / FOSSGIS · aeroporti OurAirports (pubblico dominio) · librerie MapLibre GL (BSD-3), three.js (MIT), mp4-muxer (MIT), Lucide (ISC), bandiere flag-icons (MIT). Le traduzioni sono in `src/i18n/` (una riga per frase: it|en|es|fr|de|pt|ru|zh|hi|ar|ja).
 Le immagini di questa pagina usano una mappa di base semplificata (Natural Earth); nell’app la mappa è più dettagliata.
