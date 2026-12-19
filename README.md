@@ -47,12 +47,12 @@ Apri il sito dal telefono e installala come un’app:
 - 🎵 **Musica** di sottofondo che sfuma alla fine
 - 📊 Riepilogo con km, giorni, città visitate, voli e treni
 - 🔗 **Link da condividere**: chi lo apre vede il tuo viaggio
-- 💾 Più viaggi salvati, annulla/ripeti, file del progetto da riaprire
+- 💾 Dashboard “I miei viaggi”: tutti i viaggi salvati dentro l’app, con anteprima del percorso, ricerca, duplica, rinomina ed elimina; annulla/ripeti
 - 📼 Video MP4 fino a **4K**, 30 o 60 fotogrammi al secondo, più una **copertina** PNG
 
 ## Domande frequenti
 **Costa qualcosa?** No, è gratuita.
-**Devo registrarmi?** No. I tuoi viaggi restano salvati nel tuo browser.
+**Devo registrarmi?** No. I viaggi si salvano da soli dentro l’app (memoria del browser o dell’app installata) e li ritrovi nella dashboard “I miei viaggi”. Per passarne uno a un amico usa “Condividi link”.
 **Serve internet?** Sì, per vedere la mappa e cercare le città. L’app però si apre anche offline.
 **Quale browser?** Chrome o Edge sul computer; Chrome su Android; Safari aggiornato su iPhone.
 **Vedo “La mappa 3D non può partire”?** Il browser ha la grafica 3D disattivata: in Chrome vai su Impostazioni → Sistema → attiva “Usa l’accelerazione grafica” e riavvia.

@@ -1,0 +1,16 @@
+Cerca tra i viaggi…|Search your trips…|Buscar en tus viajes…|Rechercher un voyage…|Reisen durchsuchen…|Pesquisar viagens…|Поиск поездок…|搜索旅行…|यात्राएँ खोजें…|ابحث في رحلاتك…|旅を検索…
+{0} viaggio salvato in questa app|{0} trip saved in this app|{0} viaje guardado en esta app|{0} voyage enregistré dans cette app|{0} Reise in dieser App gespeichert|{0} viagem salva neste app|{0} поездка сохранена в приложении|此应用中已保存 {0} 个旅行|इस ऐप में {0} यात्रा सहेजी गई|{0} رحلة محفوظة في هذا التطبيق|このアプリに保存された旅 {0} 件
+{0} viaggi salvati in questa app|{0} trips saved in this app|{0} viajes guardados en esta app|{0} voyages enregistrés dans cette app|{0} Reisen in dieser App gespeichert|{0} viagens salvas neste app|Сохранено поездок: {0}|此应用中已保存 {0} 个旅行|इस ऐप में {0} यात्राएँ सहेजी गईं|{0} رحلات محفوظة في هذا التطبيق|このアプリに保存された旅 {0} 件
+{0} tappa|{0} stop|{0} parada|{0} étape|{0} Stopp|{0} parada|{0} остановка|{0} 站|{0} पड़ाव|{0} محطة|{0} か所
+{0} tappe|{0} stops|{0} paradas|{0} étapes|{0} Stopps|{0} paradas|Остановок: {0}|{0} 站|{0} पड़ाव|{0} محطات|{0} か所
+Aperto ora|Open now|Abierto ahora|Ouvert|Geöffnet|Aberto agora|Открыто|当前打开|अभी खुला|مفتوح الآن|表示中
+Rinomina|Rename|Renombrar|Renommer|Umbenennen|Renomear|Переименовать|重命名|नाम बदलें|إعادة تسمية|名前を変更
+Nessun viaggio trovato|No trips found|No se encontraron viajes|Aucun voyage trouvé|Keine Reisen gefunden|Nenhuma viagem encontrada|Поездки не найдены|未找到旅行|कोई यात्रा नहीं मिली|لم يتم العثور على رحلات|旅が見つかりません
+Nessuna tappa|No stops yet|Sin paradas|Aucune étape|Noch keine Stopps|Sem paradas|Нет остановок|暂无站点|कोई पड़ाव नहीं|لا توجد محطات|経由地なし
+Nuovo nome del viaggio|New trip name|Nuevo nombre del viaje|Nouveau nom du voyage|Neuer Reisename|Novo nome da viagem|Новое название поездки|新的旅行名称|यात्रा का नया नाम|اسم الرحلة الجديد|新しい旅の名前
+Viaggio duplicato.|Trip duplicated.|Viaje duplicado.|Voyage dupliqué.|Reise dupliziert.|Viagem duplicada.|Поездка скопирована.|旅行已复制。|यात्रा की प्रतिलिपि बनी।|تم تكرار الرحلة.|旅を複製しました。
+Viaggio eliminato.|Trip deleted.|Viaje eliminado.|Voyage supprimé.|Reise gelöscht.|Viagem excluída.|Поездка удалена.|旅行已删除。|यात्रा हटाई गई।|تم حذف الرحلة.|旅を削除しました。
+Senza titolo|Untitled|Sin título|Sans titre|Ohne Titel|Sem título|Без названия|无标题|बिना शीर्षक|بدون عنوان|無題
+Eliminare “{0}”? L’operazione non si può annullare.|Delete “{0}”? This can’t be undone.|¿Eliminar «{0}»? No se puede deshacer.|Supprimer « {0} » ? Action irréversible.|„{0}“ löschen? Das kann nicht rückgängig gemacht werden.|Excluir “{0}”? Não é possível desfazer.|Удалить «{0}»? Отменить будет нельзя.|删除“{0}”？此操作无法撤销。|“{0}” हटाएँ? इसे वापस नहीं किया जा सकता।|حذف “{0}”؟ لا يمكن التراجع عن ذلك.|「{0}」を削除しますか？元に戻せません。
+Memoria piena: elimina qualche foto o viaggio.|Storage full: delete some photos or trips.|Almacenamiento lleno: elimina fotos o viajes.|Stockage plein : supprimez des photos ou des voyages.|Speicher voll: lösche Fotos oder Reisen.|Armazenamento cheio: exclua fotos ou viagens.|Память заполнена: удалите фото или поездки.|存储已满：请删除一些照片或旅行。|स्टोरेज भरा: कुछ फ़ोटो या यात्राएँ हटाएँ।|التخزين ممتلئ: احذف بعض الصور أو الرحلات.|容量不足：写真や旅を削除してください。
+Chiudi|Close|Cerrar|Fermer|Schließen|Fechar|Закрыть|关闭|बंद करें|إغلاق|閉じる
