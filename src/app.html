@@ -141,6 +141,11 @@ h3:first-child{margin-top:2px}
 /* modal + toast */
 .modal{position:fixed;inset:0;background:rgba(15,17,22,.45);display:grid;place-items:center;z-index:100}
 .modal[hidden]{display:none}
+.donecard{max-width:380px;width:calc(100% - 32px);text-align:center}
+.donecard video{display:block;margin:10px auto 8px;max-height:46vh;max-width:100%;border-radius:12px;background:#000}
+.donebtns{display:flex;flex-direction:column;gap:8px;margin:12px 0 8px}
+.donebtns .btn{justify-content:center;width:100%;padding:12px}
+.donebtns .btn .lbl{display:inline!important}
 .card{background:#fff;border-radius:16px;padding:22px;width:400px;box-shadow:0 30px 80px rgba(0,0,0,.3)}
 .card h2{margin:0 0 4px;font-size:18px}
 .bar{height:10px;background:var(--soft);border-radius:10px;overflow:hidden;margin:16px 0 8px}
@@ -425,6 +430,19 @@ h3:first-child{margin-top:2px}
 </section>
 <button id="btnNewTrip" hidden></button>
 <div class="sheet" id="sheet" hidden><div class="sheetbg"></div><div class="sheetbox"><div class="grab"></div><div id="sheetList"></div></div></div>
+<div class="modal" id="doneModal" hidden>
+  <div class="card donecard">
+    <h2>Il tuo video è pronto 🎉</h2>
+    <video id="doneVid" playsinline muted loop autoplay></video>
+    <div class="small" id="doneInfo"></div>
+    <div class="donebtns">
+      <button class="btn primary" id="doneShare"><span data-ic="share-2"></span><span class="lbl">Condividi su Instagram, WhatsApp…</span></button>
+      <button class="btn" id="doneSave"><span data-ic="download"></span><span class="lbl">Salva sul dispositivo</span></button>
+      <button class="btn" id="doneClose" style="border-color:transparent;background:transparent">Chiudi</button>
+    </div>
+    <div class="small" id="doneTip">Su Instagram scegli Reel o Storia: il video è già in formato verticale.</div>
+  </div>
+</div>
 <div class="modal" id="modal" hidden>
   <div class="card">
     <h2 id="mTitle">Esportazione video</h2>
@@ -2189,14 +2207,31 @@ async function exportVideo(){
     await enc.flush(); enc.close(); if (verr) throw verr;
     if (aud){ $('#mInfo').textContent=T('Codifica audio…'); await encodeAudio(muxer, TL.T, aud.cfg); }
     muxer.finalize();
-    download(new Blob([muxer.target.buffer],{type:'video/mp4'}), `${slug(P.title)}-${res}p.mp4`);
+    lastVideo={ blob:new Blob([muxer.target.buffer],{type:'video/mp4'}), name:`${slug(P.title)}-${res}p.mp4` };
     ok=true;
   }catch(err){
     if (err.message!=='cancel') toast(T('Esportazione non riuscita: ')+err.message, 8000);
   }
   modal.hidden=true; exporting=false; setSize(PREVIEW_PR); scheduleBuild(0);
-  if (ok) toast(T('✅ Video salvato nella cartella Download.'), 5000);
+  if (ok) showDone();
 }
+/* ---------- video pronto: condividi o salva ---------- */
+let lastVideo=null, doneURL=null;
+function canShareVideo(){ try{ if (!lastVideo || !navigator.canShare) return false; return navigator.canShare({ files:[new File([lastVideo.blob], lastVideo.name, {type:'video/mp4'})] }); }catch(e){ return false; } }
+function showDone(){
+  if (!canShareVideo()){ download(lastVideo.blob,lastVideo.name); toast(T('✅ Video salvato nella cartella Download.'), 5000); return; }
+  if (doneURL) URL.revokeObjectURL(doneURL); doneURL=URL.createObjectURL(lastVideo.blob);
+  const v=$('#doneVid'); v.src=doneURL; v.play&&v.play().catch(()=>{});
+  $('#doneInfo').textContent=`${fmtT(TL.T)} · ${(lastVideo.blob.size/1048576).toFixed(1).replace('.',['en','zh','ja','hi','ar'].includes(LANG)?'.':',')} MB`;
+  $('#doneModal').hidden=false;
+}
+$('#doneShare').onclick=async()=>{
+  const f=new File([lastVideo.blob], lastVideo.name, {type:'video/mp4'});
+  try{ await navigator.share({ files:[f], title:P.title||'RouteReel' }); }
+  catch(e){ if (e && e.name==='AbortError') return; toast(T('Condivisione non riuscita: salvo il video.'),5000); download(lastVideo.blob,lastVideo.name); }
+};
+$('#doneSave').onclick=()=>{ download(lastVideo.blob,lastVideo.name); toast(T('✅ Video salvato nella cartella Download.'), 5000); };
+$('#doneClose').onclick=()=>{ $('#doneModal').hidden=true; const v=$('#doneVid'); v.pause(); v.removeAttribute('src'); v.load(); };
 $('#btnExport').onclick=exportVideo;
 const SHEET=[['btnDash','layout-grid','I miei viaggi'],['btnNewTrip','plus','Nuovo viaggio'],['btnShare','share-2','Condividi link'],['btnInstall','download','Installa come app'],['btnLang','globe','Lingua'],'-',['btnUndo','undo-2','Annulla l’ultima modifica'],['btnRedo','redo-2','Ripeti modifica']];
 function openSheet(){
