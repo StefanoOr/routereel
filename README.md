@@ -39,6 +39,8 @@ Apri il sito dal telefono e installala come un’app:
 - 📸 **Foto alle tappe**, anche più foto insieme a mosaico, e **una frase** per ogni posto
 - 🔁 **Scali** (es. Cagliari ✈️ Milano 🚆 Mendrisio) e **codici degli aeroporti** (CAG → LIN)
 - 🇮🇹 **Bandiere** accanto alle città e conteggio dei **Paesi visitati**
+- 🏛️ **Monumenti 3D** che spuntano alle tappe: Colosseo a Roma, Duomo a Milano, montagne in Svizzera, fari sulle città di mare…
+- 🖼️ **Foto di copertina** sfocata dietro il titolo iniziale
 - 🌍 Mappe a colori, chiare, scure, **satellite**, con **montagne in 3D** o con la **Terra curva**
 - 🎬 Camera che **segue il mezzo** o **lo insegue in 3D**, durata automatica o fissa (15, 30, 60 secondi)
 - 🎵 **Musica** di sottofondo che sfuma alla fine

@@ -90,6 +90,7 @@ h3:first-child{margin-top:2px}
 .extra{display:flex;gap:6px;margin:6px 0 0 64px}
 .snote{flex:1;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:12.5px var(--font);background:#fff}
 .siata{width:54px;border:1px solid var(--line);border-radius:7px;padding:5px 6px;font:700 12px var(--font);text-transform:uppercase;text-align:center;background:#fff}
+.slm{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font:12px var(--font);background:#fff;max-width:150px;color:var(--mut)}
 .snote:focus,.siata:focus{outline:none;border-color:var(--acc)}
 .tag{font-size:11px;background:#e0f2fe;color:#0369a1;border-radius:6px;padding:2px 6px;display:inline-flex;gap:4px;align-items:center}
 .tag button{border:0;background:none;padding:0;color:inherit}
@@ -286,6 +287,7 @@ h3:first-child{margin-top:2px}
       <div class="row"><div><label>Nomi delle tappe</label></div><label class="sw2"><input type="checkbox" data-k="labels"><span></span></label></div>
       <div class="row"><div><label>Contatore km</label><small>Distanza percorsa in alto a destra</small></div><label class="sw2"><input type="checkbox" data-k="odometer"><span></span></label></div>
       <div class="row"><div><label>Titolo in alto</label><small>Resta visibile per tutto il video</small></div><label class="sw2"><input type="checkbox" data-k="banner"><span></span></label></div>
+      <div class="row"><div><label>Monumenti 3D</label><small>Un piccolo monumento spunta a ogni tappa (Colosseo, Duomo, montagne…)</small></div><label class="sw2"><input type="checkbox" data-k="landmarks"><span></span></label></div>
       <div class="row"><div><label>Bandiere</label><small>Bandiera del Paese accanto al nome delle tappe e nel riepilogo</small></div><label class="sw2"><input type="checkbox" data-k="flags"><span></span></label></div>
       <div class="row"><div><label>Codici aeroporto sui voli</label><small>“CAG → LIN” nell’etichetta della tratta</small></div><label class="sw2"><input type="checkbox" data-k="iata"><span></span></label></div>
       <div class="row"><div><label>Etichetta tratta</label><small>“Roma → Firenze · 231 km” in basso</small></div><label class="sw2"><input type="checkbox" data-k="legLabel"><span></span></label></div>
@@ -346,6 +348,10 @@ h3:first-child{margin-top:2px}
       <div class="row"><div><label>Durata foto</label><small>Secondi per ogni foto</small></div><input type="range" data-k="photoDur" min="1" max="5" step="0.5"><span class="val" data-v-of="photoDur"></span></div>
       <h3>Copertina</h3>
       <div class="row"><div><label>Salva il fotogramma attuale</label><small>PNG alla qualità di export: utile come copertina del reel</small></div><button class="btn" id="btnCover"><span data-ic="image"></span>PNG</button></div>
+      <h3>Foto di copertina</h3>
+      <div class="row"><div><label id="coverName">Nessuna foto</label><small>Compare sfocata dietro il titolo all’inizio del video</small></div>
+        <div style="display:flex;gap:4px"><button class="btn" id="btnCover2"><span data-ic="image"></span>Scegli</button><button class="ibtn" id="btnNoCover" title="Rimuovi"><span data-ic="x"></span></button></div></div>
+      <input type="file" id="fileCover" accept="image/*" hidden>
       <h3>Musica</h3>
       <div class="row"><div><label id="musicName">Nessuna traccia</label><small>MP3, M4A o WAV: va in loop e sfuma alla fine</small></div>
         <div style="display:flex;gap:4px"><button class="btn" id="btnMusic"><span data-ic="music"></span>Scegli</button><button class="ibtn" id="btnNoMusic" title="Rimuovi"><span data-ic="x"></span></button></div></div>
@@ -456,6 +462,18 @@ function nearestCountry(lat,lon){
   return bd<300 ? best : null;
 }
 const countryOf = s => (s.cc || (s.lat!=null ? nearestCountry(s.lat,s.lon) : '') || '').toUpperCase();
+const LANDMARKS = { colosseo:'Colosseo', duomo:'Duomo', pisa:'Torre pendente', cupola:'Cupola', campanile:'Campanile', vulcano:'Vulcano', eiffel:'Torre Eiffel', bigben:'Big Ben', faro:'Faro', monti:'Montagne', citta:'Città' };
+const LM_PLACES = [['colosseo',41.89,12.49,30],['duomo',45.46,9.19,25],['pisa',43.72,10.40,12],['cupola',43.77,11.25,18],['campanile',45.44,12.33,15],
+  ['vulcano',40.85,14.27,30],['vulcano',37.75,15.0,40],['eiffel',48.86,2.35,30],['bigben',51.5,-0.12,35],
+  ['faro',39.22,9.12,20],['faro',41.12,16.87,15],['faro',38.11,15.65,15],['faro',44.41,8.93,15],['faro',38.12,13.36,20],['faro',40.64,14.6,20],['faro',43.62,13.5,15]];
+function autoLandmark(s){
+  if (s.lat==null) return 'citta';
+  let best=null, bd=1e9; for (const [k,a,b,r] of LM_PLACES){ const d=hav([s.lon,s.lat],[b,a]); if (d<r && d<bd){ bd=d; best=k; } }
+  if (best) return best;
+  const cc=countryOf(s); if (['CH','AT','LI','AD','NP'].includes(cc) || (cc==='IT' && s.lat>45.8 && s.lon>6.5 && s.lon<13.9) || (cc==='FR' && s.lat>44.6 && s.lat<46.4 && s.lon>5.7)) return 'monti';
+  return 'citta';
+}
+const landmarkOf = s => !s.landmark || s.landmark==='auto' ? autoLandmark(s) : (s.landmark==='none' ? null : s.landmark);
 const iataOf = s => (s.iata||'').toUpperCase() || (s.lat!=null ? nearestAirport(s.lat,s.lon) : null) || '';
 const COLORS = ['#ff4d2e','#ffb000','#16a34a','#0ea5e9','#2563eb','#7c3aed','#ec4899','#111827','#ffffff'];
 const FORMATS = { '9:16':[540,960], '4:5':[540,675], '1:1':[540,540], '16:9':[960,540] };
@@ -464,13 +482,13 @@ const PREVIEW_PR = IS_MOBILE ? 1.25 : Math.min(2, Math.max(1.25, devicePixelRati
 
 const DEFAULTS = {
   title:'Il mio viaggio', subtitle:'Dicembre 2026', style:'voyager', color:'#ff4d2e', line:'auto', lineW:1,
-  icons:'3d', flags:true, fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
+  icons:'3d', flags:true, landmarks:true, cover:'', fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
   intro:true, summary:true, format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
 };
 let P = JSON.parse(JSON.stringify(DEFAULTS));
 let stops = [];
 let uid = 1;
-const mkStop = o => ({ id:uid++, name:'', lat:null, lon:null, mode:'car', photos:[], track:null, date:'', layover:false, note:'', iata:'', cc:'', ...o });
+const mkStop = o => ({ id:uid++, name:'', lat:null, lon:null, mode:'car', photos:[], track:null, date:'', layover:false, note:'', iata:'', cc:'', landmark:'auto', ...o });
 const SAMPLE = () => [
   mkStop({ name:'Cagliari', lat:39.2238, lon:9.1217,  mode:'plane' }),
   mkStop({ name:'Roma',     lat:41.9028, lon:12.4964, mode:'train' }),
@@ -870,13 +888,96 @@ const V3 = (()=>{
       const a=new THREE.Mesh(new THREE.CapsuleGeometry(.05,.34,4,8),skin); a.position.y=-.22; p.add(a); arms.push(p); }
     g.userData={ ext:.85, size:3.0, anim:t=>{ const s=Math.sin(t*9)*.55; legs[0].rotation.z=s; legs[1].rotation.z=-s; arms[0].rotation.z=-s*.8; arms[1].rotation.z=s*.8; } };
     return g; }
+
+  /* ---------- monumenti (origine = base, altezza ~1.6) ---------- */
+  const stone=M(0xd9b98a,{r:.8}), stoneD=M(0x8a6a45,{r:.9}), marble=M(0xe9dfd1,{r:.6}), brick=M(0xb5543a,{r:.8}), terra=M(0xc4623a,{r:.7}),
+        green=M(0x4f7a4a,{r:.9}), pine=M(0x2f5a3a,{r:.9}), rock=M(0x6f757e,{r:.9}), snow=M(0xffffff,{r:.5}), iron=M(0x6b5a4a,{r:.6,m:.3}),
+        gold=M(0xe6b422,{r:.3,m:.7}), red=M(0xd22f2f,{r:.6}), glassY=M(0xfff1a8,{r:.2}), roof=M(0xb4452f,{r:.8}), wall=M(0xf3e9d8,{r:.8}), lava=M(0x6d5a4e,{r:.9}), smoke=M(0xd8d8d8,{r:1});
+  function ring(a,b,a2,b2,h,mat,arc=Math.PI*2,start=0){ const s=new THREE.Shape(), N=48;
+    for (let i=0;i<=N;i++){ const t=start+arc*i/N; const p=[Math.cos(t)*a,Math.sin(t)*b]; i?s.lineTo(...p):s.moveTo(...p); }
+    for (let i=N;i>=0;i--){ const t=start+arc*i/N; s.lineTo(Math.cos(t)*a2,Math.sin(t)*b2); }
+    const g=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:2}); g.rotateX(-Math.PI/2); return new THREE.Mesh(g,mat); }
+  function colosseo(){ const g=new THREE.Group();
+    at(g,ring(.82,.66,.6,.45,.5,stone),0,0,0); at(g,ring(.82,.66,.6,.45,.28,stone,Math.PI*1.1,Math.PI*.95),0,.5,0);
+    for (let row=0;row<2;row++) for (let i=0;i<22;i++){ const t=i/22*Math.PI*2; if (row===1 && (t<Math.PI*.95||t>Math.PI*2.05)) continue;
+      const m=at(g,rbox(.1,.15,.04,.02,stoneD),Math.cos(t)*.83,.16+row*.26+(row?.5-.26:0),-Math.sin(t)*.67); m.rotation.y=t+Math.PI/2; }
+    at(g,new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.04,32),M(0xc9ad7f,{r:1})),0,.03,0).scale.set(1,1,.78);
+    g.userData={ext:1.05}; return g; }
+  function duomo(){ const g=new THREE.Group();
+    at(g,rbox(1.3,.48,.62,.02,marble),0,.24,0); at(g,prism([[-.6,-.29],[.6,-.29],[.6,.29],[-.6,.29]],.12,marble),0,.48,0);
+    at(g,rbox(.08,.7,.64,.01,marble),.64,.35,0);
+    for (const x of [-.6,-.4,-.2,0,.2,.4,.6]) for (const z of [-.3,.3]){ at(g,cyl(.022,.022,.32,marble,6),x,.62,z); at(g,new THREE.Mesh(new THREE.ConeGeometry(.035,.12,6),marble),x,.84,z); }
+    for (const z of [-.3,-.1,.1,.3]){ at(g,cyl(.025,.025,.5,marble,6),.66,.85,z); at(g,new THREE.Mesh(new THREE.ConeGeometry(.04,.14,6),marble),.66,1.17,z); }
+    at(g,cyl(.05,.08,.6,marble,8),0,.85,0); at(g,new THREE.Mesh(new THREE.ConeGeometry(.06,.25,8),marble),0,1.27,0); at(g,new THREE.Mesh(new THREE.SphereGeometry(.045,12,8),gold),0,1.44,0);
+    g.userData={ext:1.0}; return g; }
+  function pisa(){ const g=new THREE.Group(), t=new THREE.Group(); g.add(t); t.rotation.z=-.1;
+    for (let i=0;i<7;i++){ at(t,cyl(.2,.2,.19,marble,20),0,.1+i*.2,0); at(t,cyl(.225,.225,.025,marble,20),0,.2+i*.2,0); }
+    at(t,cyl(.15,.15,.18,marble,16),0,1.49,0); at(t,cyl(.17,.17,.02,marble,16),0,1.59,0);
+    at(g,new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.03,24),M(0x9fbf7a,{r:1})),0,.015,0);
+    g.userData={ext:.95}; return g; }
+  function cupola(){ const g=new THREE.Group();
+    at(g,rbox(1.0,.32,.5,.02,wall),-.15,.16,0); at(g,cyl(.32,.34,.32,wall,8),.15,.48,0);
+    const d=at(g,new THREE.Mesh(new THREE.SphereGeometry(.33,8,10,0,Math.PI*2,0,Math.PI/2),terra),.15,.64,0); d.scale.set(1,1.25,1);
+    for (let i=0;i<8;i++){ const a=i/8*Math.PI*2+Math.PI/8; rod(g,[.15+Math.cos(a)*.33,.64,Math.sin(a)*.33],[.15+Math.cos(a)*.08,1.03,Math.sin(a)*.08],.012,wall); }
+    at(g,cyl(.05,.06,.14,wall,8),.15,1.08,0); at(g,new THREE.Mesh(new THREE.ConeGeometry(.05,.1,8),wall),.15,1.2,0); at(g,new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),gold),.15,1.27,0);
+    g.userData={ext:.95}; return g; }
+  function campanile(){ const g=new THREE.Group();
+    at(g,rbox(.28,1.05,.28,.01,brick),0,.53,0); at(g,rbox(.31,.2,.31,.01,wall),0,1.15,0);
+    at(g,new THREE.Mesh(new THREE.ConeGeometry(.22,.42,4),M(0x5b8f6a,{r:.6})),0,1.46,0).rotation.y=Math.PI/4; at(g,new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),gold),0,1.69,0);
+    at(g,rbox(.7,.3,.4,.02,wall),.45,.15,.1); at(g,rbox(.72,.05,.42,.01,roof),.45,.32,.1);
+    g.userData={ext:.95}; return g; }
+  function vulcano(){ const g=new THREE.Group();
+    at(g,cyl(.18,.9,.8,lava,24),0,.4,0); at(g,cyl(.16,.16,.05,M(0x3a2f2a,{r:1}),20),0,.79,0);
+    at(g,cyl(.5,1.0,.18,green,24),0,.09,0);
+    for (const [x,y,r] of [[.05,1.0,.13],[.16,1.18,.16],[.05,1.38,.19]]) at(g,new THREE.Mesh(new THREE.SphereGeometry(r,12,10),smoke),x,y,0);
+    g.userData={ext:1.05}; return g; }
+  function eiffel(){ const g=new THREE.Group();
+    for (const [x,z] of [[-.4,-.4],[.4,-.4],[.4,.4],[-.4,.4]]){ rod(g,[x,0,z],[x*.42,.45,z*.42],.04,iron); rod(g,[x*.42,.45,z*.42],[x*.12,1.1,z*.12],.03,iron); }
+    at(g,rbox(.5,.04,.5,.01,iron),0,.45,0); at(g,rbox(.26,.03,.26,.01,iron),0,.85,0);
+    at(g,cyl(.03,.06,.45,iron,8),0,1.3,0); at(g,cyl(.008,.008,.18,iron,4),0,1.6,0);
+    g.userData={ext:1.0}; return g; }
+  function bigben(){ const g=new THREE.Group();
+    at(g,rbox(.3,1.05,.3,.01,stone),0,.53,0); at(g,rbox(.34,.3,.34,.01,stone),0,1.2,0);
+    for (const [x,z,ry] of [[.171,0,Math.PI/2],[0,.171,0]]){ const c=at(g,new THREE.Mesh(new THREE.CircleGeometry(.11,24),M(0xfff8e6,{r:.4})),x,1.2,z); c.rotation.y=ry; }
+    at(g,new THREE.Mesh(new THREE.ConeGeometry(.24,.42,4),M(0x3f4a52,{r:.6})),0,1.56,0).rotation.y=Math.PI/4; at(g,cyl(.01,.01,.12,gold,4),0,1.82,0);
+    at(g,rbox(.8,.36,.32,.02,stone),.5,.18,0);
+    g.userData={ext:1.0}; return g; }
+  function faro(){ const g=new THREE.Group();
+    for (let i=0;i<5;i++) at(g,cyl(.17-i*.015,.18-i*.015,.22,i%2?red:wall,20),0,.11+i*.22,0);
+    at(g,cyl(.17,.17,.03,dark,20),0,1.12,0); at(g,cyl(.11,.11,.16,glassY,12),0,1.22,0); at(g,new THREE.Mesh(new THREE.ConeGeometry(.13,.12,12),red),0,1.36,0);
+    at(g,new THREE.Mesh(new THREE.CylinderGeometry(.42,.48,.12,10),rock),0,.06,0);
+    g.userData={ext:.95}; return g; }
+  function monti(){ const g=new THREE.Group();
+    for (const [x,z,h,r] of [[0,0,1.25,.55],[-.5,.22,.85,.42],[.45,.2,.95,.45]]){ at(g,new THREE.Mesh(new THREE.ConeGeometry(r,h,7),rock),x,h/2,z); at(g,new THREE.Mesh(new THREE.ConeGeometry(r*.38,h*.38,7),snow),x,h*.81+.005,z); }
+    for (const [x,z] of [[-.7,.5],[-.25,.55],[.2,.6],[.7,.5]]){ at(g,new THREE.Mesh(new THREE.ConeGeometry(.08,.28,6),pine),x,.17,z); at(g,cyl(.015,.015,.06,stoneD,4),x,.03,z); }
+    g.userData={ext:1.05}; return g; }
+  function citta(){ const g=new THREE.Group();
+    for (const [x,z,w,h] of [[-.35,.1,.32,.3],[.05,.25,.3,.24],[.35,-.05,.34,.34]]){ at(g,rbox(w,h,w*.9,.02,wall),x,h/2,z); at(g,prism([[-w/2-.02,-w*.45-.02],[w/2+.02,-w*.45-.02],[w/2+.02,w*.45+.02],[-w/2-.02,w*.45+.02]],.08,roof),x,h,z); }
+    at(g,rbox(.16,.75,.16,.01,wall),-.05,.38,-.25); at(g,new THREE.Mesh(new THREE.ConeGeometry(.13,.25,4),roof),-.05,.88,-.25).rotation.y=Math.PI/4;
+    g.userData={ext:.85}; return g; }
+  const LMB={ colosseo, duomo, pisa, cupola, campanile, vulcano, eiffel, bigben, faro, monti, citta };
+  const lms={}; for (const k in LMB){ lms[k]=LMB[k](); lms[k].visible=false; scene.add(lms[k]); }
+  const lmCache=new Map();
   const B={ plane, car, moto, bus, train, ship, bike, walk };
   for (const k in B){ models[k]=B[k](); models[k].rotation.order='YXZ'; models[k].visible=false; scene.add(models[k]); }
   return {
     ok:true,
     setColor(c){ accent.color.set(c==='#ffffff'?'#e5e7eb':c); },
+    landmark(key, pitch, cssSize){
+      const m=lms[key]; if (!m) return null;
+      const S=Math.max(16,Math.round(cssSize*PR)), ck=`${key}|${Math.round(pitch/5)}|${S}`;
+      if (lmCache.has(ck)) return lmCache.get(ck);
+      for (const k in models) models[k].visible=false; for (const k in lms) lms[k].visible = k===key;
+      m.rotation.set(0,-.55,0);
+      const e=rad(clamp(32-pitch*.3,14,40)); cam.position.set(0,Math.sin(e)*20,Math.cos(e)*20); cam.lookAt(0,0,0);
+      const ex=m.userData.ext; cam.left=-ex; cam.right=ex; cam.top=ex*1.6; cam.bottom=-ex*.4; cam.updateProjectionMatrix();
+      if (S!==size){ R.setSize(S,S,false); size=S; }
+      R.render(scene,cam); const c=document.createElement('canvas'); c.width=c.height=S; c.getContext('2d').drawImage(R.domElement,0,0);
+      m.visible=false; if (lmCache.size>80) lmCache.clear(); lmCache.set(ck,c); return c;
+    },
     render(mode, heading, pitch, cssSize, t, bank=0){
       const m=models[mode]; if (!m) return null;
+      for (const k in lms) lms[k].visible=false;
       for (const k in models) models[k].visible = k===mode;
       m.rotation.set(bank,-heading,0);
       if (m.userData.anim) m.userData.anim(t);
@@ -974,8 +1075,18 @@ function drawContrail(v){
   }
   ctx.restore();
 }
+function drawLandmark(s,x,y,age,a){
+  if (!P.landmarks || !V3.ok || P.icons!=='3d') return 0; const k=landmarkOf(s); if (!k) return 0;
+  const sz=U*5.6, im=V3.landmark(k,map.getPitch(),sz); if (!im) return 0;
+  const g = P.fx && age<1.4 ? clamp(1-Math.cos(age*11)*Math.exp(-age*5),0,1.25) : a; if (g<=0) return 0;
+  ctx.save(); ctx.globalAlpha=Math.min(1,a*1.2);
+  const gr=ctx.createRadialGradient(x,y,0,x,y,sz*.32); gr.addColorStop(0,'rgba(0,0,0,.28)'); gr.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=gr; ctx.beginPath(); ctx.ellipse(x,y,sz*.32*g,sz*.14*g,0,0,7); ctx.fill();
+  ctx.translate(x,y); ctx.scale(g,g); ctx.drawImage(im,-sz/2,-sz*.8,sz,sz); ctx.restore();
+  return sz*.66*Math.min(1,g);
+}
 function drawStop(s,a,i,age=9){
   const [x,y]=proj([s.lon,s.lat]);
+  const lh = (s.layover && TL && i>0 && i<TL.valid.length-1) ? 0 : (TL ? drawLandmark(s,x,y,age,a) : 0);
   if (s.layover && TL && i>0 && i<TL.valid.length-1){
     ctx.save(); ctx.globalAlpha=a; ctx.beginPath(); ctx.arc(x,y,U*.34,0,7); ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=U*.35; ctx.fill();
     ctx.shadowBlur=0; ctx.lineWidth=U*.13; ctx.strokeStyle=P.color; ctx.stroke(); ctx.restore();
@@ -988,7 +1099,7 @@ function drawStop(s,a,i,age=9){
   if (P.marker==='num'){ ctx.beginPath(); ctx.arc(x,y,U*.72*k,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(x,y,U*.56*k,0,7); ctx.fillStyle=P.color; ctx.fill();
     ctx.fillStyle=P.color==='#ffffff'?'#15171c':'#fff'; setFont(800,U*.7*k); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(i+1),x,y+U*.03); }
   else { ctx.beginPath(); ctx.arc(x,y,U*.28*k,0,7); ctx.fillStyle=P.color; ctx.fill(); }
-  if (P.labels) LABELS.push({ text:s.name||`Tappa ${i+1}`, cc:P.flags?countryOf(s):'', sub:P.dates&&s.date?fmtDate(s.date):'', x, y:y-U*1.55, a: P.fx&&age<1.2 ? clamp((age-.08)/.3,0,1) : a, pr:i });
+  if (P.labels) LABELS.push({ text:s.name||`Tappa ${i+1}`, cc:P.flags?countryOf(s):'', sub:P.dates&&s.date?fmtDate(s.date):'', x, y:y-U*1.55-lh, a: P.fx&&age<1.2 ? clamp((age-.08)/.3,0,1) : a, pr:i });
   ctx.restore();
 }
 let LABELS=[], SHOWN=new Set();
@@ -1104,7 +1215,18 @@ function drawOdo(a,km){
   ctx.shadowColor='transparent'; ctx.fillStyle='#15171c'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,x+w/2,y+h/2+U*.03);
   ctx.restore();
 }
+let coverBlur=null, coverSrc='';
+function getCover(){
+  if (!P.cover) return null; if (coverSrc===P.cover) return coverBlur;
+  coverSrc=P.cover; coverBlur=null; const im=new Image();
+  im.onload=()=>{ const c=document.createElement('canvas'), w=90, h=Math.round(90*im.height/im.width); c.width=w; c.height=h; c.getContext('2d').drawImage(im,0,0,w,h);
+    coverBlur={ img:im, blur:c }; }; im.src=P.cover; return null;
+}
+function coverDraw(img,zoom){ const r=Math.max(cssW/img.width,cssH/img.height)*zoom, w=img.width*r, h=img.height*r; ctx.drawImage(img,(cssW-w)/2,(cssH-h)/2,w,h); }
 function drawIntro(a){
+  const cv=getCover();
+  if (cv){ ctx.save(); ctx.globalAlpha=Math.min(1,a*1.4); ctx.imageSmoothingQuality='high'; const z=1.06+.06*(st_t/Math.max(1,TL?TL.D.intro:2));
+    coverDraw(cv.blur,z); ctx.globalAlpha=Math.min(1,a*1.4)*.55; coverDraw(cv.img,z); ctx.restore(); }
   ctx.save(); ctx.globalAlpha=a;
   const g=ctx.createLinearGradient(0,0,0,cssH); g.addColorStop(0,'rgba(10,12,18,.25)'); g.addColorStop(.5,'rgba(10,12,18,.62)'); g.addColorStop(1,'rgba(10,12,18,.25)');
   ctx.fillStyle=g; ctx.fillRect(0,0,cssW,cssH);
@@ -1319,12 +1441,13 @@ function renderStops(){
       <button class="ibtn ph" title="Aggiungi foto">${svgIcon('camera')}</button><button class="ibtn del" title="Elimina">${svgIcon('trash-2')}</button>
       <input type="file" accept="image/*" multiple hidden></div>
       <div class="coords ${s.lat==null&&s.name?'warn':''}"><span>${s.lat!=null?`${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`:(s.name?'Scegli un risultato dalla lista':'')}</span>${P.dates?'<input type="date" class="sdate" title="Data (facoltativa)">':''}</div>
-      <div class="extra"><input class="snote" maxlength="140" placeholder="Una frase per questa tappa (facoltativa)">${(s.mode==='plane'&&i<stops.length-1)||(i>0&&stops[i-1].mode==='plane')?`<input class="siata" maxlength="3" title="Codice aeroporto (vuoto = automatico)" placeholder="${s.lat!=null?(nearestAirport(s.lat,s.lon)||'IATA'):'IATA'}">`:''}</div>
+      <div class="extra"><input class="snote" maxlength="140" placeholder="Una frase per questa tappa (facoltativa)"><select class="slm" title="Monumento 3D">${[['auto','🏛 Auto'],['none','Nessuno'],...Object.entries(LANDMARKS)].map(([k,l])=>`<option value="${k}">${k==='auto'&&s.lat!=null?'🏛 Auto ('+LANDMARKS[autoLandmark(s)]+')':l}</option>`).join('')}</select>${(s.mode==='plane'&&i<stops.length-1)||(i>0&&stops[i-1].mode==='plane')?`<input class="siata" maxlength="3" title="Codice aeroporto (vuoto = automatico)" placeholder="${s.lat!=null?(nearestAirport(s.lat,s.lon)||'IATA'):'IATA'}">`:''}</div>
       ${s.photos.length?`<div class="thumbs">${s.photos.map((p,k)=>`<div class="thumb" style="background-image:url('${p.src}')"><button data-k="${k}" title="Rimuovi">×</button></div>`).join('')}</div>`:''}`;
     const inp=c.querySelector('.sname'); inp.value=s.name;
     const lb=c.querySelector('.lay'); if (lb) lb.onclick=()=>{ s.layover=!s.layover; renderStops(); scheduleBuild(); };
     c.querySelector('.mv.up').onclick=()=>{ if(i>0){ [stops[i-1],stops[i]]=[stops[i],stops[i-1]]; renderStops(); scheduleBuild(); } };
     c.querySelector('.mv.dn').onclick=()=>{ if(i<stops.length-1){ [stops[i+1],stops[i]]=[stops[i],stops[i+1]]; renderStops(); scheduleBuild(); } };
+    const lm=c.querySelector('.slm'); lm.value=s.landmark||'auto'; lm.onchange=()=>{ s.landmark=lm.value; save(); };
     const sn=c.querySelector('.snote'); sn.value=s.note||''; sn.oninput=()=>{ s.note=sn.value; save(); scheduleBuild(400); };
     const si=c.querySelector('.siata'); if (si){ si.value=s.iata||''; si.oninput=()=>{ si.value=si.value.toUpperCase().replace(/[^A-Z]/g,''); s.iata=si.value; save(); }; }
     const di=c.querySelector('.sdate'); if (di){ di.value=s.date||''; di.onchange=di.oninput=()=>{ s.date=di.value; save(); scheduleBuild(); }; }
@@ -1470,6 +1593,7 @@ function syncUI(){
   $('#btnUndo').disabled = hIdx<=0; $('#btnRedo').disabled = hIdx>=hist.length-1;
   $('#colorPick').value = P.color;
   $('#musicName').textContent = music ? music.name : 'Nessuna traccia';
+  $('#coverName').textContent = P.cover ? 'Foto impostata ✓' : 'Nessuna foto';
 }
 function wireSettings(){
   $$('[data-k]').forEach(el=>{
@@ -1488,6 +1612,9 @@ function wireSettings(){
   $('#colorPick').addEventListener('input',e=>{ P.color=e.target.value; onSetting('color'); });
   $$('.tabs button').forEach(b=>b.onclick=()=>{ $$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
     $$('.pane').forEach(p=>p.hidden = p.id!=='tab-'+b.dataset.tab); });
+  $('#btnCover2').onclick=()=>$('#fileCover').click();
+  $('#btnNoCover').onclick=()=>{ P.cover=''; onSetting('cover'); };
+  $('#fileCover').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; const p=await loadPhoto(f); if (p){ P.cover=p.src; onSetting('cover'); toast('Foto di copertina impostata'); } };
   $('#btnMusic').onclick=()=>$('#fileMusic').click();
   $('#btnNoMusic').onclick=()=>{ pause(); music=null; syncUI(); };
   $('#fileMusic').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
@@ -1497,7 +1624,7 @@ function wireSettings(){
 }
 
 /* ===================== salvataggio ===================== */
-function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
+function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
 const C = { cag:['Cagliari',39.2238,9.1217], zur:['Zurigo',47.3769,8.5417], rom:['Roma',41.9028,12.4964], bz:['Bolzano',46.4983,11.3548],
   rc:['Reggio Calabria',38.1113,15.6473], bari:['Bari',41.1171,16.8719], mi:['Milano',45.4642,9.19], terni:['Terni',42.5636,12.6427] };
@@ -1699,7 +1826,7 @@ async function packTrip(o){ const s=new Blob([JSON.stringify(o)]).stream().pipeT
 async function unpackTrip(str){ const s=new Blob([ub64(str)]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return JSON.parse(await new Response(s).text()); }
 $('#btnShare').onclick=async()=>{
   try{
-    const o=serial(false); o.stops.forEach(s=>{ if (s.track && s.track.length>400){ const k=Math.ceil(s.track.length/400); s.track=s.track.filter((p,i)=>i%k===0||i===s.track.length-1).map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]); } });
+    const o=serial(false); o.P={...o.P, cover:''}; o.stops.forEach(s=>{ if (s.track && s.track.length>400){ const k=Math.ceil(s.track.length/400); s.track=s.track.filter((p,i)=>i%k===0||i===s.track.length-1).map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]); } });
     const base = /^https?:/.test(location.protocol) ? location.origin+location.pathname : 'https://stefanoor.github.io/routereel/';
     const url = base+'#v='+await packTrip(o);
     try{ await navigator.clipboard.writeText(url); toast('Link copiato! Chi lo apre vede questo viaggio (le foto non sono incluse).',5000); }
