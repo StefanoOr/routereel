@@ -172,7 +172,10 @@ h3:first-child{margin-top:2px}
   #btnExport{flex:none;padding:9px 11px}#btnExport .lbl{display:none}
   .main{flex-direction:column;height:auto}
   .preview{flex:none;order:-1;position:sticky;top:var(--topH,54px);z-index:20;height:var(--pvH,46vh);background:var(--bg);border-bottom:1px solid var(--line);transition:height .2s}
+  body.pvMini .preview{--pvH:30vh}
   body.pvBig .preview{--pvH:72vh}
+  body.pvMini .player{height:42px}
+  body.pvMini .play{width:32px;height:32px}
   #viewport{min-height:0}
   .player{height:48px;gap:6px;padding:0 8px}
   .play{width:36px;height:36px}
@@ -3641,7 +3644,14 @@ function openSheet(){
 }
 function closeSheet(){ $('#sheet').hidden=true; }
 $('#btnMore').onclick=openSheet; $('.sheetbg').onclick=closeSheet;
-$('#btnPv').onclick=()=>{ document.body.classList.toggle('pvBig'); $('#btnPv').innerHTML=svgIcon(document.body.classList.contains('pvBig')?'minimize-2':'maximize-2'); setTimeout(fitStage,230); };
+$('#btnPv').onclick=()=>{ document.body.classList.remove('pvMini'); document.body.classList.toggle('pvBig'); $('#btnPv').innerHTML=svgIcon(document.body.classList.contains('pvBig')?'minimize-2':'maximize-2'); setTimeout(fitStage,230); };
+// telefono: scorrendo la lista, l'anteprima si rimpicciolisce per lasciare spazio sotto
+{ let tick=false;
+  const upd=()=>{ tick=false; if (!matchMedia('(max-width:900px)').matches || document.body.classList.contains('pvBig')) return;
+    const y=window.scrollY; if (y>40) document.body.classList.add('pvMini'); else if (y<8) document.body.classList.remove('pvMini'); };
+  window.addEventListener('scroll',()=>{ if (!tick){ tick=true; requestAnimationFrame(upd); } },{passive:true});
+  if (window.ResizeObserver) new ResizeObserver(()=>cssW&&fitStage()).observe($('#viewport'));
+}
 $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{ if (matchMedia('(max-width:900px)').matches) window.scrollTo({top:0,behavior:'smooth'}); }));
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
 let installEvt=null;
