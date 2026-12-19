@@ -1706,7 +1706,7 @@ function drawGuides(){
 function drawOverlay(st){
   st_t = st.t || 0;
   ctx.setTransform(1,0,0,1,0,0);
-  if (exporting){ // nel video la mappa va copiata nel fotogramma
+  if (exporting || freezeFrame){ // nel video (e durante la preparazione) la mappa va copiata nel fotogramma
     if (P.globe){ const g=ctx.createRadialGradient(out.width/2,out.height*.45,0,out.width/2,out.height*.45,Math.max(out.width,out.height)*.75);
       g.addColorStop(0,'#1c2a4a'); g.addColorStop(1,'#05070d'); ctx.fillStyle=g; } else ctx.fillStyle='#dde3ea';
     ctx.fillRect(0,0,out.width,out.height);
@@ -1749,7 +1749,7 @@ function drawOverlay(st){
 function applyCam(cam){
   map.jumpTo({ center:unmerc(cam.m), zoom:clamp(cam.z,0,20), pitch:cam.pitch||0, bearing:cam.bearing||0 });
 }
-let needsDraw = true, lastCamKey = '', STAGE_BG='';
+let needsDraw = true, lastCamKey = '', STAGE_BG='', freezeFrame = false;
 /* misure delle prestazioni (pannello con ?debug nell'indirizzo o 5 tocchi sulla versione nella dashboard) */
 const PERF = { on:/[?&]debug\b/.test(location.search), n:0, map:0, ov:0, veh:0, gap:0, maxGap:0, long:0, last:0 };
 window.__perf = PERF;
@@ -1795,13 +1795,15 @@ async function warmTiles(){
   for (const sg of TL.segs){ ts.add(+sg.t0.toFixed(2)); if (sg.type==='move') for (let t=sg.t0;t<sg.t1;t+=.2) ts.add(+t.toFixed(2)); }
   let pz=null; for (let t=0;t<=TL.T;t+=1/30){ const c=stateAt(t).cam; if (!c) continue; const z=Math.floor(c.z); if (z!==pz){ ts.add(+t.toFixed(2)); pz=z; } }
   const list=[...ts].filter(t=>t<=TL.T).sort((a,b)=>a-b);
+  // l'anteprima resta ferma sull'immagine attuale: la mappa che salta da un punto all'altro sotto non si vede
+  freezeFrame=true; lastCamKey=''; render(tNow,true);
   try{
     for (let k=0;k<list.length;k++){
       const st=stateAt(list[k]); if (st.cam){ applyCam(st.cam); lastCamKey=''; }
       map.redraw(); await tilesReady(2500);
       setBusy(T('Preparo la mappa… {0}%',Math.round((k+1)/list.length*100)));
     }
-  } finally { warming=false; setBusy(''); }
+  } finally { warming=false; setBusy(''); freezeFrame=false; lastCamKey=''; render(tNow,true); }
   warmKey=key; return true;
 }
 async function play(){ if (!TL || warming) return; if (tNow >= TL.T - .05) tNow = 0;
@@ -2058,7 +2060,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 13';
+const APP_VER='19.12.2026 · 14';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
