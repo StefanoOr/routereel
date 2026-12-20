@@ -337,6 +337,9 @@ h3:first-child{margin-top:2px}
       <div class="row"><div><label>Contatore km</label><small>Distanza percorsa in alto a destra</small></div><label class="sw2"><input type="checkbox" data-k="odometer"><span></span></label></div>
       <div class="row"><div><label>Titolo in alto</label><small>Resta visibile per tutto il video</small></div><label class="sw2"><input type="checkbox" data-k="banner"><span></span></label></div>
       <div class="row"><div><label>Monumenti 3D</label><small>Un piccolo monumento spunta a ogni tappa (Colosseo, Duomo, montagne…)</small></div><label class="sw2"><input type="checkbox" data-k="landmarks"><span></span></label></div>
+      <div class="row"><div><label>Stile dei nomi</label></div><div class="seg c2" style="width:170px"><button data-k="labelStyle" data-v="pill">Riquadro</button><button data-k="labelStyle" data-v="minimal">Minimal</button></div></div>
+      <div class="row"><div><label>Nome del Paese grande</label><small>Compare in basso quando entri in un Paese nuovo</small></div><label class="sw2"><input type="checkbox" data-k="countryBanner"><span></span></label></div>
+      <div class="row"><div><label>Contatore km della tratta</label><small>“+406 km” che sale mentre il mezzo viaggia</small></div><label class="sw2"><input type="checkbox" data-k="legCounter"><span></span></label></div>
       <div class="row"><div><label>Bandiere</label><small>Bandiera del Paese accanto al nome delle tappe e nel riepilogo</small></div><label class="sw2"><input type="checkbox" data-k="flags"><span></span></label></div>
       <div class="row"><div><label>Codici aeroporto sui voli</label><small>“CAG → LIN” nell’etichetta della tratta</small></div><label class="sw2"><input type="checkbox" data-k="iata"><span></span></label></div>
       <div class="row"><div><label>Etichetta tratta</label><small>“Roma → Firenze · 231 km” in basso</small></div><label class="sw2"><input type="checkbox" data-k="legLabel"><span></span></label></div>
@@ -410,6 +413,7 @@ h3:first-child{margin-top:2px}
         <button data-k="camera" data-v="fit"><span data-ic="map"></span>Inquadra</button>
       </div>
       <div class="row"><div><label>Inclinazione 3D</label><small>0 = vista dall’alto</small></div><input type="range" data-k="pitch" min="0" max="60" step="5"><span class="val" data-v-of="pitch"></span></div>
+      <div class="row"><div><label>Ritmo</label><small>Veloce continuo: niente pause sulle tappe, ideale con tante tratte</small></div><div class="seg c2" style="width:190px"><button data-k="pace" data-v="normal">Normale</button><button data-k="pace" data-v="flow">Veloce continuo</button></div></div>
       <div class="row"><div><label>Velocità</label></div><input type="range" data-k="speed" min="0.5" max="2.5" step="0.1"><span class="val" data-v-of="speed"></span></div>
       <div class="row"><div><label>Più foto della stessa tappa</label></div><div class="seg c2" style="width:170px"><button data-k="photoLayout" data-v="mosaic">Mosaico</button><button data-k="photoLayout" data-v="single">Una alla volta</button></div></div>
       <div class="row"><div><label>Durata foto</label><small>Secondi per ogni foto</small></div><input type="range" data-k="photoDur" min="1" max="5" step="0.5"><span class="val" data-v-of="photoDur"></span></div>
@@ -579,6 +583,7 @@ const THEMES = {
   cinema:  { n:'Cinema',    c:['#1f3b52','#ffffff','#55693f'], p:{ style:'satellite', color:'#ffffff', line:'solid', font:'playfair', camera:'chase', pitch:55, globe:false, terrain:false, hideMapLabels:false, marker:'dot', ghost:false, fx:true } },
   pastel:  { n:'Pastello',  c:['#f6efd9','#ec4899','#8fc1e3'], p:{ style:'bright', color:'#ec4899', line:'dash', font:'caveat', camera:'follow', pitch:0, globe:false, terrain:false, hideMapLabels:false, marker:'num', ghost:false, fx:true } },
   insta:   { n:'Insta',     c:['#962fbf','#d62976','#fa7e1e'], p:{ style:'dark', color:'#d62976', grad:true, line:'solid', font:'montserrat', camera:'follow', pitch:0, globe:false, terrain:false, hideMapLabels:true, marker:'dot', ghost:false, fx:true, safe:true, wrapped:true, format:'9:16' } },
+  earth:   { n:'Globo satellite', c:['#0a1630','#7fd3ff','#2f5d8a'], p:{ style:'satellite', color:'#7fd3ff', line:'solid', lineW:.7, font:'inter', camera:'follow', pitch:50, globe:true, terrain:false, hideMapLabels:true, marker:'dot', ghost:false, fx:false, pace:'flow', labelStyle:'minimal', flags:true, countryBanner:true, legCounter:true, intro:true, introStyle:'minimal', summary:true, outroStyle:'globe', wrapped:false, landmarks:false } },
   globe:   { n:'Globo',     c:['#05070d','#0ea5e9','#1c2a4a'], p:{ style:'dark', color:'#0ea5e9', line:'auto', font:'montserrat', camera:'follow', pitch:0, globe:true, terrain:false, hideMapLabels:false, marker:'dot', ghost:false, fx:true } },
 };
 function applyTheme(k){
@@ -629,6 +634,7 @@ const PREVIEW_PR = IS_MOBILE ? 1.25 : Math.min(2, Math.max(1.25, devicePixelRati
 const DEFAULTS = {
   title:'Il mio viaggio', subtitle:'', style:'voyager', color:'#ff4d2e', line:'auto', lineW:1,
   icons:'3d', flags:true, landmarks:true, cover:'', fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
+  pace:'normal', labelStyle:'pill', countryBanner:false, legCounter:false,
   intro:true, summary:true, pvMode:'live', introStyle:'classic', outroStyle:'card', kicker:'', outroText:'', format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
 };
 let P = JSON.parse(JSON.stringify(DEFAULTS));
@@ -820,6 +826,12 @@ async function build(){
       L.camAt = p => ({ m:merc(pointAt(L,p).p), z:L.fit.z+.15+zc+(air?.9*(1-Math.sin(Math.PI*p)):0), pitch:cp, bearing:legHeading(L,p) });
     } else L.camAt = () => L.fit;
   }
+  // ritmo "veloce continuo": la telecamera segue il mezzo a uno zoom quasi costante, senza tuffi e risalite tra una tratta e l'altra
+  if (P.pace==='flow' && legs.length && P.camera!=='fit'){
+    const zs=legs.map(L=>L.fit.z).sort((a,b)=>a-b), zb=zs[Math.floor(zs.length/2)];
+    for (const L of legs){ const z=clamp(L.fit.z-.3, zb-.9, zb+.4), base=L.camAt;
+      L.camAt = p => ({ ...base(p), z }); }
+  }
   const wrapStats = () => {
     const NM={plane:['volo','voli'],train:['treno','treni'],car:['in auto','in auto'],moto:['in moto','in moto'],bus:['in bus','in bus'],ship:['traversata','traversate'],bike:['in bici','in bici'],walk:['a piedi','a piedi']};
     const cnt={}; legs.forEach(L=>cnt[L.mode]=(cnt[L.mode]||0)+1);
@@ -839,7 +851,8 @@ async function build(){
     return { list };
   };
   const make = f => {
-    const D = { intro:P.intro?2.3:.7, arrive:.3, photo:+P.photoDur, summary:P.summary?4:1.2 };
+    const FLOW = P.pace==='flow';
+    const D = { intro:P.intro?2.3:.7, arrive:FLOW?.06:.3, photo:+P.photoDur, summary:P.summary?4:1.2 };
     const segs=[], photos=[], pulses=[]; let t=0, flex=0;
     const hold=(dur,cam)=>{ segs.push({type:'hold',t0:t,t1:t+dur,cam}); t+=dur; };
     const move=(from,to,fixed)=>{ const raw=moveDur(from,to)*f, dur=fixed||Math.max(raw,.5,.45*Math.abs(from.z-to.z)); if (!fixed && raw>=.5) flex+=dur/f; segs.push({type:'move',t0:t,t1:t+dur,from,to}); t+=dur; };
@@ -868,7 +881,8 @@ async function build(){
       else { pulses.push({ t:L.tB, s:L.to }); hold(D.arrive*f,end); flex+=D.arrive; showPhotos(L.to,end); }
       prev=end;
     });
-    const outroCam = P.summary ? camFit(all, 11, U*10) : overview;
+    let outroCam = P.summary ? camFit(all, 11, U*10) : overview;
+    if (P.summary && P.outroStyle==='globe'){ outroCam={ ...outroCam, z:clamp(outroCam.z-1.5, P.globe?1.6:2, 4), pitch:P.globe?10:0, bearing:0 }; }
     if (legs.length) move(prev, outroCam); else hold(.4,outroCam);
     const slides=[];
     if (P.wrapped && P.summary && legs.length>=2){ const W=wrapStats(); const t0=t;
@@ -878,8 +892,9 @@ async function build(){
     return { D, segs, photos, pulses, T:t, sumT0, flex, slides };
   };
   let R = make(1);
+  const FLOWP = P.pace==='flow';
   // Auto: più tratte = ritmo più veloce (durata cresce lentamente con il numero di tratte)
-  const target = +P.duration>0 ? +P.duration : (legs.length ? 10+9*Math.sqrt(legs.length) : 0);
+  const target = +P.duration>0 ? +P.duration : (legs.length ? (FLOWP ? 6+.5*legs.length+1.5*Math.sqrt(legs.length) : 10+9*Math.sqrt(legs.length)) : 0);
   if (target>0 && R.flex>0 && (+P.duration>0 || R.T>target)){ const fixed=R.T-R.flex; R = make(clamp((target-fixed)/R.flex,.25,6)); }
   const byMode = {}; legs.forEach(L=>byMode[L.mode]=(byMode[L.mode]||0)+L.km);
   const ds = P.dates ? valid.map(s=>s.date).filter(Boolean).sort() : [];
@@ -1382,7 +1397,13 @@ function drawLabels(priority){
     if (placed.some(q=>r.x<q.x+q.w && q.x<r.x+r.w && r.y<q.y+q.h && q.y<r.y+r.h)) continue;
     if (L.a<=0) continue;
     placed.push(r); now.add(L.pr); ctx.save(); ctx.globalAlpha=L.a; const e=smooth(L.a); ctx.translate(L.x,L.y+(1-e)*U*.7); ctx.scale(.75+.25*e,.75+.25*e);
-    pill(L.text,0,0,fs,'rgba(255,255,255,.97)','#15171c',null,L.sub,L.cc); ctx.restore();
+    if (P.labelStyle==='minimal'){ // bandierina + nome bianco con ombra, senza riquadro
+      setFont(700,fs*1.05); const tw=ctx.measureText(L.text).width, fw=L.cc?fs*1.35:0, x0=-(tw+fw)/2;
+      ctx.shadowColor='rgba(0,0,0,.7)'; ctx.shadowBlur=fs*.45; ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.textBaseline='middle';
+      if (L.cc) drawFlag(L.cc, x0, -fs*.38, fs*1.05);
+      ctx.fillText(L.text, x0+fw, 0);
+    } else pill(L.text,0,0,fs,'rgba(255,255,255,.97)','#15171c',null,L.sub,L.cc);
+    ctx.restore();
   }
   LABELS=[]; SHOWN=now;
 }
@@ -1521,7 +1542,7 @@ function getCover(){
 function coverDraw(img,zoom){ const r=Math.max(cssW/img.width,cssH/img.height)*zoom, w=img.width*r, h=img.height*r; ctx.drawImage(img,(cssW-w)/2,(cssH-h)/2,w,h); }
 /* ---------- template di intro e finale ---------- */
 const INTRO_TPL = { classic:'Classico', poster:'Poster', ticket:'Biglietto', minimal:'Minimal', cinema:'Cinema' };
-const OUTRO_TPL = { card:'Scheda', stats:'Numeri grandi', stamps:'Passaporto', minimal:'Minimal', thanks:'Saluto' };
+const OUTRO_TPL = { globe:'Globo', card:'Scheda', stats:'Numeri grandi', stamps:'Passaporto', minimal:'Minimal', thanks:'Saluto' };
 const accCol = () => (P.color && !/^#?f{3,6}$/i.test(P.color)) ? P.color : '#ff4d2e';
 function tripEnds(){ const v=TL.valid, a=v[0]; let b=v[v.length-1];
   if (v.length>2 && hav([a.lon,a.lat],[b.lon,b.lat])<30){ let far=0; for (const s of v){ const d=hav([a.lon,a.lat],[s.lon,s.lat]); if (d>far){ far=d; b=s; } } }
@@ -1536,6 +1557,26 @@ function coverBg(a){ const cv=getCover(); if (!cv) return false; ctx.save(); ctx
   coverDraw(cv.blur,z); ctx.globalAlpha=Math.min(1,a*1.4)*.55; coverDraw(cv.img,z); ctx.restore(); return true; }
 function spaced(txt,x,y,sp){ try{ ctx.letterSpacing=sp+'px'; }catch(e){} ctx.fillText(txt,x,y); try{ ctx.letterSpacing='0px'; }catch(e){} }
 
+/* nome del Paese grande quando si entra in un Paese nuovo, e contatore "+km" della tratta */
+const REGION = (()=>{ try{ return new Intl.DisplayNames([LANG==='zh'?'zh-CN':LANG],{type:'region'}); }catch(e){ return null; } })();
+function drawCountryBanner(){
+  if (!P.countryBanner || !TL || !REGION) return; const t=st_t; let best=null;
+  for (const L of TL.legs){ if (L.tB>t+.01) break; const a=countryOf(L.from), b=countryOf(L.to);
+    if (b && b!==a && !(L.to.layover && L!==TL.legs[TL.legs.length-1])) best={L,cc:b}; }
+  if (!best) return; const dt=t-best.L.tB, D=1.8; if (dt<0 || dt>D) return;
+  const a=Math.min(1,dt/.25,(D-dt)/.4); let name=''; try{ name=REGION.of(best.cc.toUpperCase()); }catch(e){} if (!name) return;
+  const S=SAFE(), x=U*1.4, y=cssH-Math.max(S.bottom,U*2)-U*1.4;
+  ctx.save(); ctx.globalAlpha=a; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillStyle='#fff';
+  ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=U*.5; const fs=U*1.9, fx=x+(1-ease(dt/.35))*-U;
+  if (P.flags) drawFlag(best.cc, fx, y-fs*.78, fs*.95);
+  fitFont(name,850,fs,cssW-U*4.6); ctx.fillText(name, fx+(P.flags?fs*1.15:0), y); ctx.restore();
+}
+function drawLegCounter(st){
+  if (!P.legCounter || !st.veh || !TL) return; const L=st.veh.L, p=clamp(st.veh.p,0,1); if (L.km<3) return;
+  const v=kmNum()*0+((P.units==='mi'?L.km*.621371:L.km)*ease(p)); const txt=`+${fmtN(Math.round(v))} ${kmUnit()}`;
+  ctx.save(); ctx.globalAlpha=Math.min(1,st.veh.a||1)*.95; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#fff';
+  ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=U*.4; setFont(750,U*.95); ctx.fillText(txt, cssW/2, cssH*.66); ctx.restore();
+}
 function drawIntro(a){
   const t=P.introStyle||'classic', kick=(P.kicker||'').trim(), it=st_t; // it = secondi dall'inizio
   if (t==='classic'){
@@ -1625,6 +1666,20 @@ function drawIntro(a){
 function drawSummary(a){
   const t=P.outroStyle||'card';
   if (t==='card') return drawSummaryCard(a);
+  if (t==='globe'){ // numeri grandi in fila sotto, sul globo con tutte le rotte
+    const S=SAFE(), cu=smooth(clamp((st_t-TL.sumT0)/1.4,0,1)), ccs=tripCountries(), planes=TL.legs.filter(L=>L.mode==='plane').length;
+    const items=[]; if (planes) items.push([planes, TN(planes,'volo','voli')]); else items.push([TL.legs.length, TN(TL.legs.length,'tratta','tratte')]);
+    items.push([tripPlaces().length, TN(tripPlaces().length,'luogo','luoghi')]); if (ccs.length) items.push([ccs.length, TN(ccs.length,'Paese','Paesi')]);
+    items.push([Math.round(kmNum()), kmUnit()]);
+    const y=cssH-Math.max(S.bottom,U*2)-U*1.6, w=(cssW-U*2.4)/items.length;
+    ctx.save(); ctx.globalAlpha=a; const g=ctx.createLinearGradient(0,y-U*4,0,cssH); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.55)'); ctx.fillStyle=g; ctx.fillRect(0,y-U*4,cssW,cssH-y+U*4);
+    ctx.textAlign='center'; ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=U*.4;
+    items.forEach(([v,l],i)=>{ const p=ease((st_t-TL.sumT0-i*.15)/.6), cx=U*1.2+w*(i+.5); ctx.globalAlpha=a*p;
+      ctx.textBaseline='alphabetic'; ctx.font=`850 ${Math.min(U*1.9,w*.32)}px ${titleFam()}`; ctx.fillText(fmtN(Math.round(v*cu)), cx, y);
+      setFont(700,U*.55); ctx.globalAlpha=a*p*.85; spaced(String(l).toUpperCase(), cx, y+U*.95, U*.1); });
+    const ql=[(P.outroText||'').trim(),(P.outro||'').trim()].filter(Boolean).join('  '); if (ql){ ctx.globalAlpha=a; fitFont(ql,750,U*1,cssW-U*3); ctx.fillText(ql,cssW/2,Math.max(S.top,U*2)+U*1.6); }
+    ctx.restore(); return;
+  }
   const cu=smooth(clamp((st_t-TL.sumT0)/1.2,0,1)), S=SAFE(), oq=(P.outro||'').trim(), ot=(P.outroText||'').trim();
   const places=tripPlaces(), ccs=tripCountries(), col=accCol();
   ctx.save(); ctx.globalAlpha=a; ctx.textBaseline='alphabetic';
@@ -1771,10 +1826,11 @@ function drawOverlay(st){
     if (P.globe){ const g=ctx.createRadialGradient(out.width/2,out.height*.45,0,out.width/2,out.height*.45,Math.max(out.width,out.height)*.75);
       g.addColorStop(0,'#1c2a4a'); g.addColorStop(1,'#05070d'); ctx.fillStyle=g; } else ctx.fillStyle='#dde3ea';
     ctx.fillRect(0,0,out.width,out.height);
+    if (P.globe) ctx.drawImage(STARS,0,0,out.width,out.height);
     try { ctx.drawImage(map.getCanvas(),0,0,out.width,out.height); } catch(e){}
   } else { // anteprima: la mappa si vede da sola sotto; copiarla ogni fotogramma bloccava la GPU (lag sul telefono)
     ctx.clearRect(0,0,out.width,out.height);
-    const bg = P.globe ? 'radial-gradient(circle at 50% 45%,#1c2a4a,#05070d 75%)' : '#dde3ea';
+    const bg = P.globe ? `url(${STARS_URL}) center/cover, radial-gradient(circle at 50% 45%,#1c2a4a,#05070d 75%)` : '#dde3ea';
     if (STAGE_BG!==bg){ $('#stage').style.background=bg; STAGE_BG=bg; }
   }
   ctx.setTransform(PR,0,0,PR,0,0);
@@ -1791,9 +1847,10 @@ function drawOverlay(st){
     st.pulses.forEach(drawPulse);
     if (P.fx) st.pulses.forEach(p=>drawConfetti(p, TL.valid.indexOf(p.s)+1));
     if (st.veh){ drawContrail(st.veh); drawVehicle(st.veh); }
+    drawLegCounter(st); drawCountryBanner();
     if (st.banner>0) drawBanner(st.banner);
     if (st.odo>0) drawOdo(st.odo, st.km);
-    if (st.label && st.label.a>0){ const L=st.label.L; ctx.save(); ctx.globalAlpha=st.label.a;
+    if (st.label && st.label.a>0 && P.labelStyle!=='minimal'){ const L=st.label.L; ctx.save(); ctx.globalAlpha=st.label.a;
       const ia=L.mode==='plane'&&P.iata?[iataOf(L.from),iataOf(L.to)]:null;
       pill(ia&&ia[0]&&ia[1] ? `${ia[0]} → ${ia[1]}  ·  ${L.from.name} → ${L.to.name}  ·  ${fmtDist(L.km)}` : `${L.from.name} → ${L.to.name}  ·  ${fmtDist(L.km)}`, cssW/2, cssH-Math.max(U*3.3,SAFE().bottom+U*1.4), U*.9, 'rgba(255,255,255,.97)', '#15171c', L.mode); ctx.restore(); }
     if (st.photo) drawPhoto(st.photo);
@@ -1811,6 +1868,12 @@ function applyCam(cam){
   map.jumpTo({ center:unmerc(cam.m), zoom:clamp(cam.z,0,20), pitch:cam.pitch||0, bearing:cam.bearing||0 });
 }
 let needsDraw = true, lastCamKey = '', STAGE_BG='', freezeFrame = false;
+// cielo stellato dietro al globo (sempre uguale, generato una volta)
+const STARS = (()=>{ const c=document.createElement('canvas'); c.width=720; c.height=1280; const g=c.getContext('2d'); let r=12345;
+  const rnd=()=>(r=(r*1103515245+12345)>>>0)/4294967296;
+  for (let i=0;i<420;i++){ const x=rnd()*720, y=rnd()*1280, s=rnd(); g.globalAlpha=.25+.75*s*s; g.fillStyle='#fff'; g.beginPath(); g.arc(x,y,s<.93?.7:1.4,0,7); g.fill(); }
+  return c; })();
+let STARS_URL=''; try{ STARS_URL=STARS.toDataURL('image/png'); }catch(e){}
 /* misure delle prestazioni (pannello con ?debug nell'indirizzo o 5 tocchi sulla versione nella dashboard) */
 const PERF = { on:/[?&]debug\b/.test(location.search), n:0, map:0, ov:0, veh:0, gap:0, maxGap:0, long:0, last:0 };
 window.__perf = PERF;
@@ -2125,7 +2188,7 @@ $('#fileTrack').onchange=async e=>{
 };
 
 /* ===================== UI: impostazioni ===================== */
-const REBUILD = new Set(['safe','wrapped','photoLayout','dates','duration','terrain','globe','camera','pitch','speed','photoDur','intro','summary','format','banner','odometer','legLabel']);
+const REBUILD = new Set(['safe','wrapped','photoLayout','dates','duration','terrain','globe','camera','pitch','speed','photoDur','intro','summary','format','banner','odometer','legLabel','pace','outroStyle']);
 function onSetting(k){
   if (k==='pvMode' && P.pvMode==='live'){ if (PV.building) PV.cancel=true; pvShow(false); }
   setTimeout(()=>autoWarm(1200),0);
@@ -2169,7 +2232,7 @@ function wireSettings(){
     if (el.tagName==='BUTTON') el.onclick=()=>{ const v=el.dataset.v; P[k]=isNaN(+v)?v:+v; onSetting(k); };
     else el.addEventListener('input',()=>{ P[k] = el.type==='checkbox'?el.checked : el.type==='range'?+el.value : el.value; onSetting(k); });
   });
-  const TPV={ classic:'<i style="left:25%;right:25%;top:44%;height:9%"></i><i style="left:40%;right:40%;top:58%;height:4%;background:var(--acc)"></i>',
+  const TPV={ globe:'<i style="left:22%;right:22%;top:18%;height:42%;border-radius:50%;background:#2f6fb0"></i><i style="left:10%;width:18%;top:74%;height:7%"></i><i style="left:41%;width:18%;top:74%;height:7%"></i><i style="left:72%;width:18%;top:74%;height:7%"></i>', classic:'<i style="left:25%;right:25%;top:44%;height:9%"></i><i style="left:40%;right:40%;top:58%;height:4%;background:var(--acc)"></i>',
     poster:'<i style="left:12%;width:60%;top:14%;height:12%"></i><i style="left:12%;width:45%;top:30%;height:12%"></i><i style="left:12%;right:12%;top:78%;height:2%"></i><i style="left:12%;width:50%;top:84%;height:5%"></i>',
     ticket:'<i style="left:12%;right:12%;top:30%;height:40%;border-radius:4px"></i><i style="left:12%;right:12%;top:30%;height:9%;background:var(--acc);border-radius:4px 4px 0 0"></i>',
     minimal:'<i style="left:10%;width:55%;top:14%;height:8%"></i><i style="left:10%;width:20%;top:25%;height:3%;background:var(--acc)"></i>',
@@ -2208,7 +2271,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 7';
+const APP_VER='20.12.2026 · 8';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
