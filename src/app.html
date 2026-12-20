@@ -383,6 +383,12 @@ h3:first-child{margin-top:2px}
         <button data-k="fps" data-v="30">30 fps</button>
         <button data-k="fps" data-v="60">60 fps</button>
       </div>
+      <h3>Mappa</h3>
+      <div class="small" style="margin:-2px 2px 8px">Leggera: immagini già pronte, fluida anche su telefoni economici. Dettagliata: più nitida e con scritte nella tua lingua, ma molto più pesante.</div>
+      <div class="seg c2">
+        <button data-k="mapq" data-v="light">Leggera</button>
+        <button data-k="mapq" data-v="full">Dettagliata</button>
+      </div>
       <h3>Anteprima</h3>
       <div class="small" style="margin:-2px 2px 8px">Fluida: al primo Play prepara il video (una volta sola, poi resta salvato). Immediata: parte subito ma sui telefoni può scattare.</div>
       <div class="seg c2">
@@ -537,6 +543,18 @@ const MODES = {
 const SAT = { version:8, sources:{ s:{ type:'raster', tileSize:256, maxzoom:18,
   tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
   layers:[{ id:'s', type:'raster', source:'s' }] };
+/* mappa leggera: immagini già pronte (raster) invece della mappa vettoriale.
+   Il telefono deve solo incollare delle foto: niente calcolo di strade, scritte e forme a ogni fotogramma. */
+const RASTER = { voyager:['voyager','voyager_nolabels','#f2efe9'], positron:['light_all','light_nolabels','#fafaf8'], dark:['dark_all','dark_nolabels','#0e0e0e'],
+  liberty:['voyager','voyager_nolabels','#f2efe9'], bright:['voyager','voyager_nolabels','#f2efe9'] };
+function rasterStyle(k){ const r=RASTER[k]; if (!r) return SAT; const name=P.hideMapLabels?r[1]:r[0];
+  return { version:8, sources:{ r:{ type:'raster', tileSize:256, maxzoom:20, attribution:'© OpenStreetMap © CARTO',
+    tiles:['a','b','c','d'].map(x=>`https://${x}.basemaps.cartocdn.com/rastertiles/${name}/{z}/{x}/{y}@2x.png`) } },
+    layers:[{ id:'bg', type:'background', paint:{ 'background-color':r[2] } },{ id:'r', type:'raster', source:'r', paint:{ 'raster-fade-duration':0 } }] }; }
+const lightMap = () => (P.mapq || (IS_MOBILE ? 'light' : 'full')) === 'light';
+const styleSpec = () => lightMap() ? rasterStyle(P.style) : STYLES[P.style].url;
+const styleKey = () => P.style+'|'+lightMap()+'|'+(lightMap()&&!!P.hideMapLabels);
+let CUR_STYLE = '';
 const STYLES = {
   voyager:  { n:'Voyager',   url:'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',     a:'© OpenStreetMap © CARTO', sw:'linear-gradient(135deg,#f5f1ea 55%,#aad3df 55%)', dark:0 },
   positron: { n:'Chiaro',    url:'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',    a:'© OpenStreetMap © CARTO', sw:'linear-gradient(135deg,#fafafa 55%,#d4dadc 55%)', dark:0 },
@@ -559,7 +577,7 @@ const THEMES = {
 function applyTheme(k){
   const prev={...P}; Object.assign(P, {grad:false}, THEMES[k].p);
   if (prev.format!==P.format) setFormat();
-  if (prev.style!==P.style) setMapStyle(); else { applyProjection(); applyTerrain(); applyMapLabels(); }
+  if (!setMapStyle()) { applyProjection(); applyTerrain(); applyMapLabels(); }
   onSetting('color'); syncUI(); scheduleBuild(0); toast(T('Stile “{0}” applicato',T(THEMES[k].n)));
 }
 /* Aeroporti con voli di linea (OurAirports, pubblico dominio): CODICE,lat,lon,L|M */
@@ -634,7 +652,7 @@ if (!HAS_GL){
   window.__noGL = true; throw new Error('NOWEBGL');
 }
 const map = new maplibregl.Map({
-  container:'map', style:STYLES[P.style].url, center:[12,42], zoom:4,
+  container:'map', style:(CUR_STYLE=styleKey(), styleSpec()), center:[12,42], zoom:4,
   interactive:false, attributionControl:false, pixelRatio:PR, fadeDuration:0,
   preserveDrawingBuffer:false, canvasContextAttributes:{ preserveDrawingBuffer:false, antialias:true }, maxPitch:70, maxTileCacheSize:2000, cancelPendingTileRequestsWhileZooming:false, refreshExpiredTiles:false,
 });
@@ -660,7 +678,7 @@ function applyMapLabels(){
     if ((map.getLayoutProperty(l.id,'visibility') || 'visible') !== want) map.setLayoutProperty(l.id,'visibility',want);
   }
 }
-function setMapStyle(){ mapErr = 0; warmKey=''; lastCamKey=''; map.setStyle(STYLES[P.style].url, { diff:false }); }
+function setMapStyle(force){ const k=styleKey(); if (!force && k===CUR_STYLE) return false; CUR_STYLE=k; mapErr = 0; warmKey=''; lastCamKey=''; map.setStyle(styleSpec(), { diff:false }); return true; }
 map.on('style.load', ()=>{ lastCamKey=''; autoWarm(1200); });
 
 /* ===================== geometria ===================== */
@@ -1776,7 +1794,7 @@ function drawOverlay(st){
   if (P.handle && TL){ ctx.save(); setFont(700,U*.8); ctx.textAlign='left'; ctx.textBaseline='bottom'; ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=U*.4; ctx.globalAlpha=.92;
     ctx.fillText(P.handle,U*1.2,cssH-Math.max(U*(st&&st.sum>0?.9:1.1),SAFE().bottom*.55)); ctx.restore(); }
   ctx.save(); setFont(500,U*.45); ctx.textAlign='right'; ctx.textBaseline='bottom';
-  ctx.fillStyle=STYLES[P.style].dark?'rgba(255,255,255,.65)':'rgba(0,0,0,.5)'; ctx.fillText(STYLES[P.style].a,cssW-U*.5,cssH-U*.35); ctx.restore();
+  ctx.fillStyle=STYLES[P.style].dark?'rgba(255,255,255,.65)':'rgba(0,0,0,.5)'; ctx.fillText(lightMap()&&P.style!=='satellite'?'© OpenStreetMap © CARTO':STYLES[P.style].a,cssW-U*.5,cssH-U*.35); ctx.restore();
 }
 function applyCam(cam){
   map.jumpTo({ center:unmerc(cam.m), zoom:clamp(cam.z,0,20), pitch:cam.pitch||0, bearing:cam.bearing||0 });
@@ -1839,7 +1857,7 @@ function autoWarm(ms=900){ clearTimeout(autoWarmTimer); autoWarmTimer=setTimeout
 /* ---------- anteprima pre-registrata: si crea con lo stesso motore dell'esportazione (mai scatti),
    poi si riproduce col lettore video del telefono ---------- */
 const CAN_PV = !!(window.VideoEncoder && window.VideoFrame);
-const useSmooth = () => CAN_PV && P.pvMode!=='live';
+const useSmooth = () => CAN_PV && P.pvMode!=='live' && !lightMap();
 const PV = { key:'', url:null, building:false, cancel:false };
 const pvVid = $('#pvVideo');
 function pvKeyNow(){ if (!TL) return ''; try{ const o=serial(false); delete o.P.pvMode; delete o.P.res; delete o.P.fps; delete o.P.guides; return JSON.stringify(o)+'|'+stops.reduce((n,s)=>n+s.photos.length,0)+'|'+TL.T.toFixed(3); }catch(e){ return 'x'+Math.random(); } }
@@ -2097,7 +2115,7 @@ function onSetting(k){
   if (TL && !restoring && ['introStyle','kicker','outroStyle','outroText'].includes(k)){ pause();
     const intro=k==='introStyle'||k==='kicker', need = intro ? !P.intro : !P.summary; if (intro) P.intro=true; else P.summary=true;
     Promise.resolve(need?build():0).then(()=>{ if (!TL) return; tNow = intro ? Math.min(1.1,TL.D.intro*.5) : Math.min(TL.T-.05,TL.sumT0+2.2); updateTime(); syncUI(); }); }
-  if (k==='style') setMapStyle();
+  if (k==='style' || k==='mapq' || k==='hideMapLabels') setMapStyle();
   if (k==='hideMapLabels') applyMapLabels();
   if (k==='globe') applyProjection();
   if (k==='dates') renderStops();
@@ -2173,7 +2191,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 20';
+const APP_VER='20.12.2026 · 1';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2319,7 +2337,7 @@ async function restoreSnap(i){
   await loadProject(JSON.parse(hist[i])); await applyLoaded(prev); restoring=false; syncUndo();
 }
 async function applyLoaded(prev={}){
-  if (prev.style!==P.style) setMapStyle(); else applyProjection();
+  if (!setMapStyle()) applyProjection();
   if (prev.format!==P.format) setFormat();
   renderStops(); syncUI(); onSetting('color'); scheduleBuild(0);
 }
@@ -2333,7 +2351,7 @@ document.addEventListener('keydown',e=>{
 });
 async function loadProject(o){
   P = { ...DEFAULTS, ...(o.P||{}) };
-  if (!STYLES[P.style]) P.style='voyager'; if (!FONTS[P.font]) P.font='inter'; if (!FORMATS[P.format]) P.format='9:16';
+  if (!STYLES[P.style]) P.style='voyager'; if (P.mapq!=='light' && P.mapq!=='full') P.mapq = IS_MOBILE ? 'light' : 'full'; if (!FONTS[P.font]) P.font='inter'; if (!FORMATS[P.format]) P.format='9:16';
   stops = await Promise.all((o.stops||[]).map(async s=>mkStop({ name:s.name||'', lat:s.lat??null, lon:s.lon??null, mode:MODES[s.mode]?s.mode:'car', track:s.track||null, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'',
     photos:(await Promise.all((s.photos||[]).map(src=>new Promise(r=>{ const im=new Image(); im.onload=()=>r({src,img:im}); im.onerror=()=>r(null); im.src=src; })))).filter(Boolean) })));
 }
@@ -2547,7 +2565,7 @@ $('#mCancel').onclick=()=>{ cancelExport=true; };
   if (!LIB.trips[LIB.current]) LIB.current=LIB.order[0];
   await loadProject(LIB.trips[LIB.current]); renderTrips();
   wireSettings(); syncUI(); onSetting('color');
-  if (P.style!=='voyager') setMapStyle();
+  setMapStyle();
   setFormat(); renderStops(); setPlayIcon(); updateTime(); snapHistory();
   await loadIcons();
   requestAnimationFrame(frame);
