@@ -3891,6 +3891,12 @@ async function warmTiles(){
     }
     await warmVehicles(f=>setPrep(.9+f*.1));
     if (warmAbort || TL!==myTL) throw 'abort';
+    // prova generale nascosta del disegno sopra la mappa (scritte, percorsi, monumenti, intro/finale):
+    // il browser prepara ora i suoi "programmi" grafici, invece di bloccarsi la prima volta durante il Play
+    const sn=$('#pvSnap'); try{ sn.width=out.width; sn.height=out.height; sn.getContext('2d').drawImage(out,0,0); sn.hidden=false; }catch(e){}
+    freezeFrame=false;
+    for (let t=0, i=0; t<=TL.T; t+=.25, i++){ const st=stateAt(t); if (st.cam){ applyCam(st.cam); lastCamKey=''; } drawOverlay(st); if (i%12===0) await wait(0); }
+    freezeFrame=true; sn.hidden=true;
     warmKey=key;
   } catch(e){ if (e!=='abort') throw e; }
   finally { warming=false; freezeFrame=false; lastCamKey=''; render(tNow,true); $('#btnPlay').classList.remove('wait'); }
@@ -4164,7 +4170,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 5';
+const APP_VER='20.12.2026 · 6';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
