@@ -383,6 +383,12 @@ h3:first-child{margin-top:2px}
         <button data-k="fps" data-v="30">30 fps</button>
         <button data-k="fps" data-v="60">60 fps</button>
       </div>
+      <h3>Anteprima</h3>
+      <div class="small" style="margin:-2px 2px 8px">Fluida: al primo Play prepara il video (una volta sola, poi resta salvato). Immediata: parte subito ma sui telefoni può scattare.</div>
+      <div class="seg c2">
+        <button data-k="pvMode" data-v="smooth">Fluida</button>
+        <button data-k="pvMode" data-v="live">Immediata</button>
+      </div>
       <h3>Durata del video</h3>
       <div class="small" style="margin:-2px 2px 8px">Auto: più tratte ci sono, più il ritmo accelera (es. 2 tratte ≈ 15 s, 15 tratte ≈ 45 s).</div>
       <div class="seg c4">
@@ -598,7 +604,7 @@ const PREVIEW_PR = IS_MOBILE ? 1.25 : Math.min(2, Math.max(1.25, devicePixelRati
 const DEFAULTS = {
   title:'Il mio viaggio', subtitle:'', style:'voyager', color:'#ff4d2e', line:'auto', lineW:1,
   icons:'3d', flags:true, landmarks:true, cover:'', fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
-  intro:true, summary:true, introStyle:'classic', outroStyle:'card', kicker:'', outroText:'', format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
+  intro:true, summary:true, pvMode:'smooth', introStyle:'classic', outroStyle:'card', kicker:'', outroText:'', format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
 };
 let P = JSON.parse(JSON.stringify(DEFAULTS));
 let stops = [];
@@ -1828,14 +1834,15 @@ function setPrep(f, label){ const el=$('#prep'); if (!el) return; clearTimeout(p
 const warmKeyNow = () => JSON.stringify([P.style,P.format,P.globe,P.terrain,P.pitch,P.camera,P.icons,P.color,P.speed,TL&&TL.T.toFixed(2),TL&&TL.legs.length]);
 function autoWarm(ms=900){ clearTimeout(autoWarmTimer); autoWarmTimer=setTimeout(()=>{
   if (!TL || playing || exporting || warming || !$('#dash').hidden) return;
-  if (CAN_PV){ if (!pvValid() && !PV.building) buildPreview(); }
-  else if (warmKeyNow()!==warmKey) warmTiles(); }, ms); }
+  if (useSmooth()){ pvRestore(); return; }   // l'anteprima fluida si crea solo premendo Play
+  if (warmKeyNow()!==warmKey) warmTiles(); }, ms); }
 /* ---------- anteprima pre-registrata: si crea con lo stesso motore dell'esportazione (mai scatti),
    poi si riproduce col lettore video del telefono ---------- */
 const CAN_PV = !!(window.VideoEncoder && window.VideoFrame);
+const useSmooth = () => CAN_PV && P.pvMode!=='live';
 const PV = { key:'', url:null, building:false, cancel:false };
 const pvVid = $('#pvVideo');
-function pvKeyNow(){ if (!TL) return ''; try{ return JSON.stringify(serial(false))+'|'+stops.reduce((n,s)=>n+s.photos.length,0)+'|'+TL.T.toFixed(3); }catch(e){ return 'x'+Math.random(); } }
+function pvKeyNow(){ if (!TL) return ''; try{ const o=serial(false); delete o.P.pvMode; delete o.P.res; delete o.P.fps; delete o.P.guides; return JSON.stringify(o)+'|'+stops.reduce((n,s)=>n+s.photos.length,0)+'|'+TL.T.toFixed(3); }catch(e){ return 'x'+Math.random(); } }
 function pvValid(){ return !!PV.url && PV.key===pvKeyNow(); }
 function pvShow(on){ pvVid.hidden=!on; if (!on){ try{ pvVid.pause(); }catch(e){} } }
 async function buildPreview(){
@@ -1848,10 +1855,11 @@ async function buildPreview(){
   let ok=false;
   try{
     try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); }catch(e){}
-    const r=await renderMovie({ shortSide:IS_MOBILE?480:720, fps:30, audio:false, cancelled:()=>PV.cancel,
+    const r=await renderMovie({ shortSide:IS_MOBILE?480:720, fps:24, audio:false, cancelled:()=>PV.cancel,
       onProgress:p=>setPrep(p,'Creo l’anteprima fluida… {0}%') });
     if (PV.url) URL.revokeObjectURL(PV.url);
     PV.url=URL.createObjectURL(r.blob); PV.key=key; pvVid.src=PV.url;
+    try{ IDB.set('pv:'+LIB.current,{ key, blob:r.blob }); }catch(e){}
     await new Promise(res=>{ const done=()=>res(); pvVid.onloadeddata=done; pvVid.onerror=done; setTimeout(done,4000); });
     ok=true;
   } catch(e){ if (e.message!=='cancel') toast(T('Anteprima non riuscita: ')+e.message,6000); }
@@ -1861,6 +1869,14 @@ async function buildPreview(){
   if (playAfterWarm) startVideo(); else setPrep('done','Anteprima pronta: premi Play');
   return true;
 }
+let pvRestoring=false;
+async function pvRestore(){ // anteprima già creata in passato per questo viaggio? la riprendo dalla memoria
+  if (pvValid() || PV.building || pvRestoring || !LIB.current) return; pvRestoring=true;
+  try{ const o=await IDB.get('pv:'+LIB.current); const key=pvKeyNow();
+    if (o && o.blob && o.key===key){ if (PV.url) URL.revokeObjectURL(PV.url); PV.url=URL.createObjectURL(o.blob); PV.key=key; pvVid.src=PV.url;
+      await new Promise(res=>{ pvVid.onloadeddata=()=>res(); pvVid.onerror=()=>res(); setTimeout(res,3000); });
+      if (pvValid() && !playing){ try{ pvVid.currentTime=tNow; }catch(e){} pvShow(true); } } }
+  catch(e){} finally { pvRestoring=false; } }
 function pvInvalidate(){ if (PV.building) PV.cancel=true; if (!pvVid.hidden && !pvValid()) pvShow(false); }
 function startVideo(){ playAfterWarm=false; setPrep(null); pvShow(true); try{ pvVid.currentTime=tNow; }catch(e){}
   const pr=pvVid.play(); if (pr && pr.catch) pr.catch(()=>{}); playing=true; lastTs=performance.now(); setPlayIcon(); startAudio(); }
@@ -1892,8 +1908,9 @@ async function warmTiles(){
   return true;
 }
 async function play(){ if (!TL) return; if (tNow >= TL.T - .05) tNow = 0;
-  if (CAN_PV){
+  if (useSmooth()){
     if (PV.building){ playAfterWarm=true; toast(T('Parte appena l’anteprima è pronta.'),2500); return; }
+    if (!pvValid()) await pvRestore();
     if (pvValid()) return startVideo();
     playAfterWarm=true; await buildPreview(); return;
   }
@@ -2075,6 +2092,7 @@ $('#fileTrack').onchange=async e=>{
 /* ===================== UI: impostazioni ===================== */
 const REBUILD = new Set(['safe','wrapped','photoLayout','dates','duration','terrain','globe','camera','pitch','speed','photoDur','intro','summary','format','banner','odometer','legLabel']);
 function onSetting(k){
+  if (k==='pvMode' && P.pvMode==='live'){ if (PV.building) PV.cancel=true; pvShow(false); }
   setTimeout(()=>autoWarm(1200),0);
   if (TL && !restoring && ['introStyle','kicker','outroStyle','outroText'].includes(k)){ pause();
     const intro=k==='introStyle'||k==='kicker', need = intro ? !P.intro : !P.summary; if (intro) P.intro=true; else P.summary=true;
@@ -2155,13 +2173,14 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='19.12.2026 · 19';
+const APP_VER='19.12.2026 · 20';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const IDB = { db:null,
   open(){ return this.db ? Promise.resolve(this.db) : new Promise((res,rej)=>{ const r=indexedDB.open('routereel',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(this.db=r.result); r.onerror=()=>rej(r.error); r.onblocked=()=>rej('blocked'); }); },
   async get(k){ const db=await this.open(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); },
+  async del(k){ const db=await this.open(); return new Promise(res=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete=()=>res(true); tx.onerror=()=>res(false); }); },
   async set(k,v){ const db=await this.open(); return new Promise((res,rej)=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=()=>res(true); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); } };
 async function libLoad(){
   try{ const o=await Promise.race([IDB.get('lib'), new Promise((_,rej)=>setTimeout(()=>rej('idb-timeout'),3000))]); if (o && o.trips){ LIB=o; return; } }catch(e){ if (e==='idb-timeout') IDB.db=null; }
@@ -2246,7 +2265,7 @@ async function dashAct(act,id){
     toast(T('Viaggio esportato: lo trovi nella cartella Download.'),5000); return; }
   if (act==='dup'){ if (id===LIB.current) flushSave(); const c=JSON.parse(JSON.stringify(LIB.trips[id])); c.P.title=(c.P.title||T('Viaggio'))+' '+T('(copia)'); c.updated=Date.now(); libAdd(c,true); libWrite(); renderDash(); toast(T('Viaggio duplicato.')); }
   if (act==='del'){ if (!confirm(T('Eliminare “{0}”? L’operazione non si può annullare.',(t.P&&t.P.title)||T('questo viaggio')))) return;
-    delete LIB.trips[id]; LIB.order=LIB.order.filter(x=>x!==id);
+    delete LIB.trips[id]; LIB.order=LIB.order.filter(x=>x!==id); IDB.del('pv:'+id).catch(()=>{});
     if (!LIB.order.length) libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] });
     if (id===LIB.current){ LIB.current=null; await switchTrip(LIB.order[0]); }
     libWrite(); renderDash(); toast(T('Viaggio eliminato.')); }
@@ -2384,7 +2403,7 @@ async function renderMovie({ shortSide, fps, audio, onProgress, cancelled }){
       if (cancelled()) throw new Error('cancel'); if (verr) throw verr;
       const st=stateAt(i/fps);
       if (st.cam){ applyCam(st.cam); lastCamKey=''; }
-      map.redraw(); if (await tilesReady(slow>2?120:3000)) slow=0; else slow++; map.redraw();
+      map.redraw(); if (!map.loaded()){ if (await tilesReady(slow>2?120:3000)) slow=0; else slow++; map.redraw(); } else slow=0;
       drawOverlay(st);
       const vf=new VideoFrame(out,{ timestamp:Math.round(i*1e6/fps), duration:Math.round(1e6/fps) });
       enc.encode(vf,{ keyFrame:i%(fps*2)===0 }); vf.close();
