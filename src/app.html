@@ -1411,9 +1411,12 @@ function vehPose(v,dx,dy){
 // prepara in anticipo tutte le pose del mezzo 3D del video, così durante la riproduzione non si ridisegna niente in 3D
 async function warmVehicles(onProgress){
   if (P.icons!=='3d' || !V3.ok || !TL) return;
-  const N=Math.ceil(TL.T*30);
-  for (let k=0;k<=N;k++){ const t=k/30, st=stateAt(t); if (!st.veh) continue;
+  const N=Math.ceil(TL.T*30), lms=P.landmarks?[...new Set(TL.valid.map(landmarkOf).filter(Boolean))]:[], pitches=new Set();
+  for (let k=0;k<=N;k++){ const t=k/30, st=stateAt(t);
     if (st.cam) map.jumpTo({ center:unmerc(st.cam.m), zoom:clamp(st.cam.z,0,20), pitch:st.cam.pitch||0, bearing:st.cam.bearing||0 });
+    // monumenti 3D: costruiti ora per ogni inclinazione usata, non al primo momento in cui compaiono nel video
+    const pk=Math.round(map.getPitch()); if (lms.length && !pitches.has(pk)){ pitches.add(pk); for (const lk of lms) V3.landmark(lk, map.getPitch(), U*5.6); if (k%10===0) await wait(0); }
+    if (!st.veh) continue;
     const {head,sz,bank}=vehPose(st.veh); vehImg(st.veh.L.mode, head, map.getPitch(), sz, bank);
     if (k%90===0){ onProgress&&onProgress(k/N); await wait(0); } }
   lastCamKey='';
@@ -2192,7 +2195,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 4';
+const APP_VER='20.12.2026 · 5';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);

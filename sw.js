@@ -1,5 +1,5 @@
 // RouteReel service worker: l'app si apre anche offline (la mappa richiede comunque internet)
-const CACHE = 'routereel-v22';
+const CACHE = 'routereel-v23';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
