@@ -545,12 +545,19 @@ const SAT = { version:8, sources:{ s:{ type:'raster', tileSize:256, maxzoom:18,
   layers:[{ id:'s', type:'raster', source:'s' }] };
 /* mappa leggera: immagini già pronte (raster) invece della mappa vettoriale.
    Il telefono deve solo incollare delle foto: niente calcolo di strade, scritte e forme a ogni fotogramma. */
-const RASTER = { voyager:['voyager','voyager_nolabels','#f2efe9'], positron:['light_all','light_nolabels','#fafaf8'], dark:['dark_all','dark_nolabels','#0e0e0e'],
-  liberty:['voyager','voyager_nolabels','#f2efe9'], bright:['voyager','voyager_nolabels','#f2efe9'] };
-function rasterStyle(k){ const r=RASTER[k]; if (!r) return SAT; const name=P.hideMapLabels?r[1]:r[0];
-  return { version:8, sources:{ r:{ type:'raster', tileSize:256, maxzoom:20, attribution:'© OpenStreetMap © CARTO',
-    tiles:['a','b','c','d'].map(x=>`https://${x}.basemaps.cartocdn.com/rastertiles/${name}/{z}/{x}/{y}@2x.png`) } },
-    layers:[{ id:'bg', type:'background', paint:{ 'background-color':r[2] } },{ id:'r', type:'raster', source:'r', paint:{ 'raster-fade-duration':0 } }] }; }
+// immagini Esri (gratuite, senza chiave): CARTO ora le chiede ("API KEY REQUIRED")
+const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
+const RASTER = {
+  voyager:  { base:'World_Street_Map', bg:'#f2efe9' },
+  liberty:  { base:'World_Street_Map', bg:'#f2efe9' },
+  bright:   { base:'World_Street_Map', bg:'#f2efe9' },
+  positron: { base:'Canvas/World_Light_Gray_Base', ref:'Canvas/World_Light_Gray_Reference', bg:'#e9e9e9' },
+  dark:     { base:'Canvas/World_Dark_Gray_Base', ref:'Canvas/World_Dark_Gray_Reference', bg:'#242426' } };
+function rasterStyle(k){ const r=RASTER[k]; if (!r) return SAT;
+  const src=n=>({ type:'raster', tileSize:256, maxzoom:16, attribution:'© Esri, HERE, Garmin, © OpenStreetMap', tiles:[ESRI(n)] });
+  const st={ version:8, sources:{ r:src(r.base) }, layers:[{ id:'bg', type:'background', paint:{ 'background-color':r.bg } },{ id:'r', type:'raster', source:'r', paint:{ 'raster-fade-duration':0 } }] };
+  if (r.ref && !P.hideMapLabels){ st.sources.l=src(r.ref); st.layers.push({ id:'l', type:'raster', source:'l', paint:{ 'raster-fade-duration':0 } }); }
+  return st; }
 const lightMap = () => (P.mapq || (IS_MOBILE ? 'light' : 'full')) === 'light';
 const styleSpec = () => lightMap() ? rasterStyle(P.style) : STYLES[P.style].url;
 const styleKey = () => P.style+'|'+lightMap()+'|'+(lightMap()&&!!P.hideMapLabels);
@@ -1798,7 +1805,7 @@ function drawOverlay(st){
   if (P.handle && TL){ ctx.save(); setFont(700,U*.8); ctx.textAlign='left'; ctx.textBaseline='bottom'; ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=U*.4; ctx.globalAlpha=.92;
     ctx.fillText(P.handle,U*1.2,cssH-Math.max(U*(st&&st.sum>0?.9:1.1),SAFE().bottom*.55)); ctx.restore(); }
   ctx.save(); setFont(500,U*.45); ctx.textAlign='right'; ctx.textBaseline='bottom';
-  ctx.fillStyle=STYLES[P.style].dark?'rgba(255,255,255,.65)':'rgba(0,0,0,.5)'; ctx.fillText(lightMap()&&P.style!=='satellite'?'© OpenStreetMap © CARTO':STYLES[P.style].a,cssW-U*.5,cssH-U*.35); ctx.restore();
+  ctx.fillStyle=STYLES[P.style].dark?'rgba(255,255,255,.65)':'rgba(0,0,0,.5)'; ctx.fillText(lightMap()&&P.style!=='satellite'?'© Esri · OpenStreetMap':STYLES[P.style].a,cssW-U*.5,cssH-U*.35); ctx.restore();
 }
 function applyCam(cam){
   map.jumpTo({ center:unmerc(cam.m), zoom:clamp(cam.z,0,20), pitch:cam.pitch||0, bearing:cam.bearing||0 });
@@ -2201,7 +2208,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 6';
+const APP_VER='20.12.2026 · 7';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
