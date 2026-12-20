@@ -2623,7 +2623,8 @@ if (!HAS_GL){
 const map = new maplibregl.Map({
   container:'map', style:(CUR_STYLE=styleKey(), styleSpec()), center:[12,42], zoom:4,
   interactive:false, attributionControl:false, pixelRatio:PR, fadeDuration:0,
-  preserveDrawingBuffer:false, canvasContextAttributes:{ preserveDrawingBuffer:false, antialias:true }, maxPitch:70, maxTileCacheSize:2000, cancelPendingTileRequestsWhileZooming:false, refreshExpiredTiles:false,
+  preserveDrawingBuffer:false, canvasContextAttributes:{ preserveDrawingBuffer:false, antialias:true }, maxPitch:70, maxTileCacheSize:2000, maxTileCacheZoomLevels: IS_MOBILE ? 8 : 40, // tiene in memoria i pezzi di mappa preparati prima del Play (prima ne restavano solo poche decine)
+   cancelPendingTileRequestsWhileZooming:false, refreshExpiredTiles:false,
 });
 function firstSymbolId(){ const l=(map.getStyle().layers||[]).find(l=>l.type==='symbol'); return l&&l.id; }
 function applyTerrain(){ try{
@@ -3801,7 +3802,7 @@ function frame(ts){
   } else if (!exporting && !warming){
     if (playing && TL){
       const missing = !map.areTilesLoaded();
-      if (missing && bufMs < 1500){ bufMs += gap; if (bufMs>350 && !bufShown){ setBusy(T('Carico la mappa…')); bufShown=true; } }
+      if (missing && bufMs < 800){ bufMs += gap; if (bufMs>350 && !bufShown){ setBusy(T('Carico la mappa…')); bufShown=true; } }
       else { if (!missing) bufMs=0; if (bufShown){ setBusy(''); bufShown=false; } tNow += dt; if (tNow >= TL.T){ tNow = TL.T; pause(); } updateTime(); }
     }
     render(tNow, false);
@@ -4160,7 +4161,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 2';
+const APP_VER='20.12.2026 · 3';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
