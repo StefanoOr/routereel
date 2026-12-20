@@ -1914,7 +1914,7 @@ async function warmTiles(){
     for (let k=0;k<list.length;k++){
       if (warmAbort || TL!==myTL) throw 'abort';
       const st=stateAt(list[k]); if (st.cam){ applyCam(st.cam); lastCamKey=''; }
-      map.redraw(); await tilesReady(2500);
+      map.redraw(); await tilesReady(2500); map.redraw(); // disegno anche a pezzi caricati: la scheda grafica prepara tutto ora, non durante il Play
       setPrep((k+1)/list.length*.9);
     }
     await warmVehicles(f=>setPrep(.9+f*.1));
@@ -2192,7 +2192,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 3';
+const APP_VER='20.12.2026 · 4';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
