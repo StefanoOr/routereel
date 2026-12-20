@@ -622,7 +622,7 @@ const PREVIEW_PR = IS_MOBILE ? 1.25 : Math.min(2, Math.max(1.25, devicePixelRati
 const DEFAULTS = {
   title:'Il mio viaggio', subtitle:'', style:'voyager', color:'#ff4d2e', line:'auto', lineW:1,
   icons:'3d', flags:true, landmarks:true, cover:'', fx:true, safe:true, guides:true, wrapped:true, grad:false, outro:'', iata:true, photoLayout:'mosaic', globe:false, terrain:false, marker:'dot', ghost:false, units:'km', handle:'', duration:0, font:'inter', dates:true, labels:true, odometer:true, banner:true, legLabel:true, hideMapLabels:false,
-  intro:true, summary:true, pvMode:'smooth', introStyle:'classic', outroStyle:'card', kicker:'', outroText:'', format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
+  intro:true, summary:true, pvMode:'live', introStyle:'classic', outroStyle:'card', kicker:'', outroText:'', format:'9:16', res:1080, fps:30, camera:'follow', pitch:0, speed:1, photoDur:2,
 };
 let P = JSON.parse(JSON.stringify(DEFAULTS));
 let stops = [];
@@ -1860,7 +1860,7 @@ const CAN_PV = !!(window.VideoEncoder && window.VideoFrame);
 const useSmooth = () => CAN_PV && P.pvMode!=='live' && !lightMap();
 const PV = { key:'', url:null, building:false, cancel:false };
 const pvVid = $('#pvVideo');
-function pvKeyNow(){ if (!TL) return ''; try{ const o=serial(false); delete o.P.pvMode; delete o.P.res; delete o.P.fps; delete o.P.guides; return JSON.stringify(o)+'|'+stops.reduce((n,s)=>n+s.photos.length,0)+'|'+TL.T.toFixed(3); }catch(e){ return 'x'+Math.random(); } }
+function pvKeyNow(){ if (!TL) return ''; try{ const o=serial(false); o.P={...o.P}; delete o.P.pvMode; delete o.P.res; delete o.P.fps; delete o.P.guides; return JSON.stringify(o)+'|'+stops.reduce((n,s)=>n+s.photos.length,0)+'|'+TL.T.toFixed(3); }catch(e){ return 'x'+Math.random(); } }
 function pvValid(){ return !!PV.url && PV.key===pvKeyNow(); }
 function pvShow(on){ pvVid.hidden=!on; if (!on){ try{ pvVid.pause(); }catch(e){} } }
 async function buildPreview(){
@@ -2191,7 +2191,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 1';
+const APP_VER='20.12.2026 · 2';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2440,6 +2440,7 @@ async function exportVideo(){
   pause(); clearTimeout(autoWarmTimer); if (PV.building){ PV.cancel=true; while (PV.building) await wait(50); }
   exporting=true; cancelExport=false;
   const modal=$('#modal'); modal.hidden=false; $('#mBar').style.width='0%'; $('#mSub').textContent=T('Preparazione…'); $('#mInfo').innerHTML='&nbsp;';
+  if (!(+P.res)) P.res=DEFAULTS.res; if (!(+P.fps)) P.fps=DEFAULTS.fps;
   const res=+P.res, fps=+P.fps, short=Math.min(cssW,cssH);
   try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); await document.fonts.load('650 20px "Inter"'); }catch(e){}
   let ok=false;
