@@ -487,17 +487,19 @@ h3:first-child{margin-top:2px}
 
 <script>/* controllo di avvio: se l'app non parte (download interrotto o errore) riprova una volta, poi mostra cosa è successo */
 window.__rrErr=[];
+// ricarica da zero: butta anche la copia salvata dell'app, che potrebbe essere incompleta (i viaggi non si toccano)
+const __rrReload=async()=>{ try{ for (const k of await caches.keys()) await caches.delete(k); }catch(e){} location.replace(location.pathname+'?r='+Date.now()); };
 addEventListener('error',e=>{ __rrErr.push(String(e.message||e.error||'errore')); });
 addEventListener('unhandledrejection',e=>{ __rrErr.push('promise: '+String(e.reason&&e.reason.message||e.reason)); });
 addEventListener('load',()=>setTimeout(()=>{
   if (window.__rrBoot || window.__noGL) return;
   let tried=false; try{ tried=sessionStorage.getItem('rr-retry')==='1'; sessionStorage.setItem('rr-retry','1'); }catch(e){}
-  if (!tried){ location.replace(location.pathname+'?r='+Date.now()); return; }
+  if (!tried){ __rrReload(); return; }
   const d=document.createElement('div');
   d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(15,17,22,.55);display:grid;place-items:center;padding:20px;font:15px system-ui,sans-serif';
   d.innerHTML='<div style="background:#fff;color:#15171c;border-radius:16px;padding:22px;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:19px">L’app non si è avviata del tutto</h2><p style="margin:0 0 10px;color:#555">Probabilmente il download si è interrotto. Controlla la connessione e premi Ricarica. / The app did not finish loading: check your connection and reload.</p><pre style="white-space:pre-wrap;font-size:11.5px;background:#f4f5f8;border-radius:8px;padding:8px;max-height:130px;overflow:auto;margin:0 0 14px"></pre><button style="width:100%;border:0;border-radius:10px;background:#ff4d2e;color:#fff;font:700 15px system-ui;padding:12px">Ricarica / Reload</button></div>';
   d.querySelector('pre').textContent=(__rrErr.length?__rrErr.slice(-4).join('\n'):'nessun errore registrato')+'\n'+navigator.userAgent;
-  d.querySelector('button').onclick=()=>location.replace(location.pathname+'?r='+Date.now());
+  d.querySelector('button').onclick=()=>__rrReload();
   document.body.appendChild(d);
 },5000));
 </script>
@@ -2556,7 +2558,10 @@ const THEMES = {
   globe:   { n:'Globo',     c:['#05070d','#0ea5e9','#1c2a4a'], p:{ style:'dark', color:'#0ea5e9', line:'auto', font:'montserrat', camera:'follow', pitch:0, globe:true, terrain:false, hideMapLabels:false, marker:'dot', ghost:false, fx:true } },
 };
 function applyTheme(k){
-  const prev={...P}; Object.assign(P, {grad:false}, THEMES[k].p);
+  const prev={...P}, X=['lineW','pace','labelStyle','countryBanner','legCounter','introStyle','outroStyle','wrapped','landmarks','intro','summary','flags'], pick=o=>Object.fromEntries(X.map(x=>[x,o[x]]));
+  // "Globo satellite" cambia anche ritmo, nomi e finale: passando a un altro tema tornano come li avevi
+  const base = P.preTheme || (P.pace==='flow' && P.outroStyle==='globe' && P.labelStyle==='minimal' ? pick(DEFAULTS) : pick(P));
+  Object.assign(P, base, {grad:false}, THEMES[k].p); if (k==='earth') P.preTheme=base; else delete P.preTheme;
   if (prev.format!==P.format) setFormat();
   if (!setMapStyle()) { applyProjection(); applyTerrain(); applyMapLabels(); }
   onSetting('color'); syncUI(); scheduleBuild(0); toast(T('Stile “{0}” applicato',T(THEMES[k].n)));
@@ -2569,17 +2574,19 @@ function drawFlag(cc,x,y,w){ const i=flagIdx[(cc||'').toLowerCase()]; if (i==nul
   ctx.save(); rr(x,y,w,h,w*.12); ctx.clip(); ctx.drawImage(flagImg,(i%FLAGS.cols)*FLAGS.w,Math.floor(i/FLAGS.cols)*FLAGS.h,FLAGS.w,FLAGS.h,x,y,w,h); ctx.restore();
   ctx.save(); ctx.strokeStyle='rgba(0,0,0,.15)'; ctx.lineWidth=.8; rr(x,y,w,h,w*.12); ctx.stroke(); ctx.restore(); return true; }
 let AIRPORTS=null;
-function nearestAirport(lat,lon){
+const memo = f => { const m=new Map(); return (la,lo)=>{ const k=la.toFixed(3)+','+wrapLon(lo).toFixed(3); if (!m.has(k)){ if (m.size>2000) m.clear(); m.set(k,f(la,wrapLon(lo))); } return m.get(k); }; };
+const wrapLon = x => (x>=-180 && x<=180) ? x : ((x+180)%360+360)%360-180;
+const nearestAirport = memo((lat,lon)=>{
   if (!AIRPORTS) AIRPORTS=AIRPORTS_RAW.split(';').map(r=>{ const [c,a,b,t,cc]=r.split(','); return [c,+a,+b,t==='L',cc]; });
   let best=null, bs=1e9;
   for (const [c,a,b,L] of AIRPORTS){ if (Math.abs(a-lat)>1.2) continue; const d=hav([lon,lat],[b,a]); if (d>110) continue; const sc=d*(L?1:2); if (sc<bs){ bs=sc; best=c; } }
   return best;
-}
-function nearestCountry(lat,lon){
+});
+const nearestCountry = memo((lat,lon)=>{
   if (!AIRPORTS) nearestAirport(0,0);
   let best=null, bd=1e9; for (const [c,a,b,L,cc] of AIRPORTS){ if (Math.abs(a-lat)>3) continue; const d=hav([lon,lat],[b,a]); if (d<bd){ bd=d; best=cc; } }
   return bd<300 ? best : null;
-}
+});
 const countryOf = s => (s.cc || (s.lat!=null ? nearestCountry(s.lat,s.lon) : '') || '').toUpperCase();
 const LANDMARKS = { colosseo:'Colosseo', duomo:'Duomo', pisa:'Torre pendente', cupola:'Cupola', campanile:'Campanile', vulcano:'Vulcano', eiffel:'Torre Eiffel', bigben:'Big Ben', liberty:'Statua della Libertà', sagrada:'Sagrada Família', burj:'Burj Khalifa', tokyotower:'Tokyo Tower', opera:'Opera di Sydney', cristo:'Cristo Redentore', piramidi:'Piramidi', tajmahal:'Taj Mahal', brandeburgo:'Porta di Brandeburgo', goldengate:'Golden Gate', partenone:'Partenone', mulino:'Mulino', basilio:'San Basilio', pagoda:'Pagoda', petronas:'Torri Petronas', faro:'Faro', monti:'Montagne', citta:'Città' };
 const LM_PLACES = [['colosseo',41.89,12.49,30],['duomo',45.46,9.19,25],['pisa',43.72,10.40,12],['cupola',43.77,11.25,18],['campanile',45.44,12.33,15],
@@ -2661,7 +2668,13 @@ function applyMapLabels(){
     if ((map.getLayoutProperty(l.id,'visibility') || 'visible') !== want) map.setLayoutProperty(l.id,'visibility',want);
   }
 }
-function setMapStyle(force){ const k=styleKey(); if (!force && k===CUR_STYLE) return false; CUR_STYLE=k; mapErr = 0; warmKey=''; lastCamKey=''; map.setStyle(styleSpec(), { diff:false }); return true; }
+function localizeMap(){ // mappa dettagliata: "Milano" invece di "Milan"
+  for (const l of map.getStyle().layers||[]){ if (l.type!=='symbol') continue; const f=l.layout&&l.layout['text-field']; if (!f) continue;
+    const j=JSON.stringify(f); if (!/name/.test(j) || j.includes('name:'+LANG)) continue;
+    const base = Array.isArray(f) ? f : typeof f==='string' && /^\{name[^}]*\}$/.test(f) ? ['coalesce',['get',f.slice(1,-1)],['get','name']] : null; if (!base) continue;
+    try{ map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:'+LANG],base]); }catch(e){} } }
+map.on('style.load',()=>{ try{ localizeMap(); }catch(e){} });
+function setMapStyle(force){ const k=styleKey(); if (!force && k===CUR_STYLE) return false; CUR_STYLE=k; mapErr = 0; warmKey=tileKey=''; lastCamKey=''; map.setStyle(styleSpec(), { diff:false }); return true; }
 map.on('style.load', ()=>{ lastCamKey=''; autoWarm(1200); });
 
 /* ===================== geometria ===================== */
@@ -2691,15 +2704,21 @@ function prep(coords){
   const cum=[0]; for(let i=1;i<coords.length;i++) cum.push(cum[i-1]+hav(coords[i-1],coords[i]));
   return { coords, cum, len:cum[cum.length-1]||1e-9 };
 }
+function simplify(c,tol){ // Douglas-Peucker sulla mappa: restituisce gli indici dei punti da tenere
+  const m=c.map(merc), keep=new Uint8Array(c.length), st=[[0,c.length-1]]; keep[0]=keep[c.length-1]=1;
+  while (st.length){ const [a,b]=st.pop(); let md=tol*tol, k=-1; const dx=m[b].x-m[a].x, dy=m[b].y-m[a].y, l2=dx*dx+dy*dy;
+    for (let i=a+1;i<b;i++){ let t=l2?((m[i].x-m[a].x)*dx+(m[i].y-m[a].y)*dy)/l2:0; t=clamp(t,0,1); const ex=m[i].x-m[a].x-t*dx, ey=m[i].y-m[a].y-t*dy, d=ex*ex+ey*ey; if (d>md){ md=d; k=i; } }
+    if (k>0){ keep[k]=1; st.push([a,k],[k,b]); } }
+  const out=[]; keep.forEach((v,i)=>{ if (v) out.push(i); }); return out; }
 function pointAt(L,f){ const d=Math.max(0,Math.min(1,f))*L.len; let lo=0, hi=L.cum.length-1;
   while(hi-lo>1){ const m=(lo+hi)>>1; if (L.cum[m]<=d) lo=m; else hi=m; }
   const seg=(L.cum[hi]-L.cum[lo])||1, t=Math.min(1,Math.max(0,(d-L.cum[lo])/seg)), a=L.coords[lo], b=L.coords[hi];
   return { p:[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t], i:lo }; }
-function boundsOf(list){ let w=180,s=90,e=-180,n=-90;
+function boundsOf(list){ let w=Infinity,s=90,e=-Infinity,n=-90;
   for(const c of list){ w=Math.min(w,c[0]); e=Math.max(e,c[0]); s=Math.min(s,c[1]); n=Math.max(n,c[1]); }
   if (e-w<1e-4){ w-=.01; e+=.01; } if (n-s<1e-4){ s-=.01; n+=.01; } return [[w,s],[e,n]]; }
-const merc = ll => { const m=maplibregl.MercatorCoordinate.fromLngLat(ll); return {x:m.x,y:m.y}; };
-const unmerc = m => new maplibregl.MercatorCoordinate(m.x,m.y).toLngLat();
+const merc = ll => { const lo=Array.isArray(ll)?ll[0]:ll.lng, la=clamp(Array.isArray(ll)?ll[1]:ll.lat,-85,85); return { x:(lo+180)/360, y:(1-Math.log(Math.tan(Math.PI/4+la*Math.PI/360))/Math.PI)/2 }; };
+const unmerc = m => new maplibregl.LngLat(m.x*360-180, 360/Math.PI*Math.atan(Math.exp((1-2*m.y)*Math.PI))-90);
 const NSEP={it:'.',es:'.',de:'.',pt:'.',ru:'\u202f',fr:'\u202f',en:',',zh:',',ja:',',hi:',',ar:','};
 const fmtN = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,NSEP[LANG]||'.');
 const fmtDist = km => P.units==='mi' ? fmtN(km*0.621371)+' mi' : fmtN(km)+' km';
@@ -2709,7 +2728,7 @@ const smooth = t => t*t*(3-2*t), easeTravel = t => (1-Math.cos(Math.PI*t))/2;
 /* ===================== percorsi ===================== */
 const pathCache = new Map();
 async function fetchRoute(base, a, b){
-  const url = `${base}/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson`;
+  const url = `${base}/${wrapLon(a[0])},${a[1]};${wrapLon(b[0])},${b[1]}?overview=full&geometries=geojson`;
   const ctl = new AbortController(); const to = setTimeout(()=>ctl.abort(), 9000);
   try { const j = await (await fetch(url,{signal:ctl.signal})).json();
     if (j.routes && j.routes[0]) return { coords:j.routes[0].geometry.coordinates, km:j.routes[0].distance/1000 };
@@ -2739,12 +2758,14 @@ const SAFE = () => (P.safe && P.format==='9:16') ? { top:cssH*.075, bottom:cssH*
 const pad = () => { const z=SAFE(); return { top:U*(P.banner||P.odometer?7.5:4)+z.top, bottom:U*(P.legLabel?6:3.5)+z.bottom, left:U*3, right:U*3 }; };
 const isChase = () => P.camera==='chase';
 const camPitch = () => isChase() ? Math.max(P.pitch,50) : P.pitch;
+const placeKey = v => v.lat.toFixed(2)+','+wrapLon(v.lon).toFixed(2);
 const isDupStop=(a,b)=>a&&b&&a.lat!=null&&b.lat!=null&&hav([a.lon,a.lat],[b.lon,b.lat])<0.8;
 function camFit(coords, maxZoom, extraBottom=0, pitch=P.pitch){
   const pd=pad(); pd.bottom+=extraBottom;
-  const c = map.cameraForBounds(boundsOf(coords), { padding:pd, maxZoom });
+  const bb=boundsOf(coords), c = map.cameraForBounds(bb, { padding:pd, maxZoom });
   const z = (c ? c.zoom : 3) - pitch/60*0.7;
-  return { m:merc(c ? c.center : coords[0]), z, pitch, bearing:0 };
+  let ctr = coords[0]; if (c){ const ce=maplibregl.LngLat.convert(c.center), mid=(bb[0][0]+bb[1][0])/2; ctr=[ce.lng+360*Math.round((mid-ce.lng)/360), ce.lat]; }
+  return { m:merc(ctr), z, pitch, bearing:0 };
 }
 const angDiff = (a,b) => ((b-a+540)%360)-180;
 function camLerp(a,b,u){
@@ -2772,14 +2793,17 @@ function moveDur(a,b){
 async function build(){
   const tok = ++buildTok;
   // due tappe di fila nello stesso posto creavano una tratta di 0 km: la telecamera si tuffava a livello strada e risaliva
-  const valid = stops.filter(s=>s.lat!=null).filter((s,i,a)=>!(i<a.length-1 && isDupStop(s,a[i+1])));
+  const valid = stops.filter(s=>s.lat!=null).filter((s,i,a)=>!(i<a.length-1 && isDupStop(s,a[i+1]))).map(s=>Object.create(s)); // copie "vive" della tappa
+  // longitudini continue: Tokyo → Los Angeles attraversa il Pacifico (139° → 242°) invece di saltare a -118°
+  valid.forEach((s,i)=>{ if (i) Object.defineProperty(s,'lon',{ value:s.lon+360*Math.round((valid[i-1].lon-s.lon)/360), writable:true }); });
   if (!valid.length){ TL=null; updateTime(); return; }
   setBusy(T('Calcolo percorsi…'));
   const legs = [];
   for (let i=0;i<valid.length-1;i++){
     const r = await buildPath(valid[i], valid[i+1]);
     if (tok!==buildTok) return;
-    legs.push({ ...prep(r.coords), km:r.km, fallback:r.fallback, railApprox:r.railApprox, mode:valid[i].mode, from:valid[i], to:valid[i+1], i });
+    const sh=360*Math.round((valid[i].lon-r.coords[0][0])/360), cs=sh?r.coords.map(c=>[c[0]+sh,c[1]]):r.coords;
+    legs.push({ ...prep(cs), km:r.km, fallback:r.fallback, railApprox:r.railApprox, mode:valid[i].mode, from:valid[i], to:valid[i+1], i });
   }
   const all = legs.flatMap(l=>l.coords).concat(valid.map(s=>[s.lon,s.lat]));
   const overview = camFit(all, 11);
@@ -2795,6 +2819,8 @@ async function build(){
       L.camAt = p => ({ m:merc(pointAt(L,p).p), z:L.fit.z+.15+zc+(air?.9*(1-Math.sin(Math.PI*p)):0), pitch:cp, bearing:legHeading(L,p) });
     } else L.camAt = () => L.fit;
   }
+  // versione semplificata di ogni percorso (errore sotto mezzo pixel): sul telefono si disegnano molti meno punti
+  for (const L of legs){ L.lodZ=L.fit.z+2; L.lod=simplify(L.coords, .45/(512*2**L.lodZ)); }
   // ritmo "veloce continuo": la telecamera segue il mezzo a uno zoom quasi costante, senza tuffi e risalite tra una tratta e l'altra
   if (P.pace==='flow' && legs.length && P.camera!=='fit'){
     const zs=legs.map(L=>L.fit.z).sort((a,b)=>a-b), zb=zs[Math.floor(zs.length/2)];
@@ -2807,7 +2833,7 @@ async function build(){
     const km=legs.reduce((a,L)=>a+L.km,0), long=legs.reduce((a,L)=>L.km>a.km?L:a,legs[0]);
     const home=valid[0].name, vis={}; legs.forEach((L,i)=>{ const s=L.to; if ((s.layover&&i<legs.length-1) || s.name===home) return; vis[s.name]=(vis[s.name]||0)+1; });
     const top=Object.entries(vis).sort((a,b)=>b[1]-a[1])[0];
-    const places=new Set(valid.filter((v,i)=>!(v.layover&&i>0&&i<valid.length-1)).map(v=>v.lat.toFixed(2)+','+v.lon.toFixed(2))).size;
+    const places=new Set(valid.filter((v,i)=>!(v.layover&&i>0&&i<valid.length-1)).map(placeKey)).size;
     const list=[
       { kind:'km', kick:T('Ho percorso'), val:km, sub:T('in {0} tratte',legs.length) },
       { kind:'modes', kick:T('Viaggiando con'), modes:Object.entries(cnt), sub:Object.entries(cnt).map(([m,n])=>`${n} ${T(NM[m][n===1?0:1])}`).join(' · ') },
@@ -2872,6 +2898,7 @@ async function build(){
   tNow = Math.min(tNow, TL.T);
   setBusy(legs.some(l=>l.fallback) ? T('⚠ percorso stradale non trovato: linea diretta') : '');
   updateLegKm(); updateTime(); needsDraw = true;
+  const ct=LIB.trips[LIB.current]; if (ct && !dirty && (!ct.meta || Math.abs((ct.meta.km||0)-TL.km)>1)){ ct.meta=tripMeta(); libWrite([LIB.current]); }
   autoWarm();
 }
 let buildTimer;
@@ -3210,14 +3237,18 @@ const V3 = (()=>{
   };
 })();
 
-const proj = c => { const p=map.project(c); return [p.x,p.y]; };
+// LOFF: la mappa riporta il centro fra -180 e 180; il viaggio usa longitudini continue, quindi tolgo lo scarto
+let LOFF=0;
+const proj = c => { const p=map.project([c[0]-LOFF,c[1]]); return [p.x,p.y]; };
+// sul globo: il punto è dall'altra parte della Terra?
+const farSide = c => P.globe && map.transform.isLocationOccluded ? map.transform.isLocationOccluded(new maplibregl.LngLat(wrapLon(c[0]),clamp(c[1],-89,89))) : false;
 /* con la mappa inclinata, i punti oltre l'orizzonte vengono proiettati in posti sbagliati (comparivano linee tratteggiate fantasma):
    ritaglio i percorsi alla zona davvero visibile, un po' allargata */
 let VB=null, VBkey='';
 function viewBox(){ const k=lastCamKey+'|'+cssW+'x'+cssH; if (VB && VBkey===k) return VB;
-  const b=map.getBounds(), w=b.getWest(), e=b.getEast(), so=b.getSouth(), n=b.getNorth(), dx=(e-w)*.35, dy=(n-so)*.35;
-  VB=[w-dx, so-dy, e+dx, n+dy]; VBkey=k; return VB; }
-const inView = c => { const v=viewBox(); return c[0]>=v[0] && c[0]<=v[2] && c[1]>=v[1] && c[1]<=v[3]; };
+  const b=map.getBounds(), w=b.getWest()+LOFF, e=b.getEast()+LOFF, so=b.getSouth(), n=b.getNorth(), dx=(e-w)*.35, dy=(n-so)*.35;
+  VB = P.globe && (e-w>150 || map.getZoom()<4.5) ? [-1e5,-90,1e5,90] : [w-dx, so-dy, e+dx, n+dy]; VBkey=k; return VB; }
+const inView = c => { const v=viewBox(); return c[0]>=v[0] && c[0]<=v[2] && c[1]>=v[1] && c[1]<=v[3] && !farSide(c); };
 function clipLine(g){ // Liang–Barsky su ogni segmento; restituisce pezzi di linea dentro il riquadro
   const [x0,y0,x1,y1]=viewBox(), out=[]; let cur=null;
   for (let i=1;i<g.length;i++){ let [ax,ay]=g[i-1], [bx,by]=g[i]; let t0=0,t1=1; const dx=bx-ax, dy=by-ay;
@@ -3227,7 +3258,9 @@ function clipLine(g){ // Liang–Barsky su ogni segmento; restituisce pezzi di l
     const A=[ax+dx*t0, ay+dy*t0], B=[ax+dx*t1, ay+dy*t1];
     if (!cur || t0>0){ cur=[A]; out.push(cur); } cur.push(B); if (t1<1) cur=null;
   }
-  return out; }
+  if (!P.globe) return out;
+  const vis=[]; for (const pc of out){ let c=null; for (const q of pc){ if (farSide(q)) c=null; else { if (!c){ c=[]; vis.push(c); } c.push(q); } } }
+  return vis.filter(c=>c.length>1); }
 const setFont = (w,s) => ctx.font = `${w} ${s}px ${FONT}`;
 function fitFontT(text,w,size,maxW){ const f=()=>ctx.font=`${w} ${size}px ${titleFam()}`; f(); while(ctx.measureText(text).width>maxW && size>6){ size*=.94; f(); } return size; }
 function fitFont(text,w,size,maxW){ setFont(w,size); while(ctx.measureText(text).width>maxW && size>6){ size*=.94; setFont(w,size); } return size; }
@@ -3261,7 +3294,7 @@ function lineColor(L){
 }
 function drawRoute(L,p){
   // punti a schermo, saltando quelli a meno di ~1 px dal precedente (i percorsi in treno/auto hanno migliaia di punti)
-  const end=pointAt(L,p), geo=L.coords.slice(0,end.i+1); geo.push(end.p);
+  const end=pointAt(L,p), geo=[]; if (L.lod && !P.globe && map.getZoom()<=L.lodZ){ for (const i of L.lod){ if (i>end.i) break; geo.push(L.coords[i]); } } else for (let i=0;i<=end.i;i++) geo.push(L.coords[i]); geo.push(end.p);
   const pieces=clipLine(geo).map(piece=>{ const pts=[]; let lx=-1e9, ly=-1e9;
     piece.forEach((c,i)=>{ const q=proj(c); if (i===0 || i===piece.length-1 || Math.abs(q[0]-lx)+Math.abs(q[1]-ly)>1.2){ pts.push(q); lx=q[0]; ly=q[1]; } }); return pts; });
   const pts = pieces.length ? pieces[pieces.length-1] : [proj(end.p)];
@@ -3357,7 +3390,7 @@ function drawStop(s,a,i,age=9){
 }
 let LABELS=[], SHOWN=new Set();
 function drawLabels(priority){
-  const fs=U*.78, placed=[];
+  const fs=U*.78, placed=COUNTER?[COUNTER]:[];
   LABELS.sort((A,B)=>(B.pr===priority)-(A.pr===priority) || SHOWN.has(B.pr)-SHOWN.has(A.pr) || B.pr-A.pr);
   const now=new Set();
   for (const L of LABELS){
@@ -3410,10 +3443,10 @@ async function warmVehicles(onProgress){
   if (P.icons!=='3d' || !V3.ok || !TL) return;
   const N=Math.ceil(TL.T*30), lms=P.landmarks?[...new Set(TL.valid.map(landmarkOf).filter(Boolean))]:[], pitches=new Set();
   for (let k=0;k<=N;k++){ const t=k/30, st=stateAt(t);
-    if (st.cam) map.jumpTo({ center:unmerc(st.cam.m), zoom:clamp(st.cam.z,0,20), pitch:st.cam.pitch||0, bearing:st.cam.bearing||0 });
+    if (st.cam) applyCam(st.cam);
     // monumenti 3D: costruiti ora per ogni inclinazione usata, non al primo momento in cui compaiono nel video
     const pk=Math.round(map.getPitch()); if (lms.length && !pitches.has(pk)){ pitches.add(pk); for (const lk of lms) V3.landmark(lk, map.getPitch(), U*5.6); if (k%10===0) await wait(0); }
-    if (!st.veh) continue;
+    if (warmAbort) return; if (!st.veh) continue;
     const {head,sz,bank}=vehPose(st.veh); vehImg(st.veh.L.mode, head, map.getPitch(), sz, bank);
     if (k%90===0){ onProgress&&onProgress(k/N); await wait(0); } }
   lastCamKey='';
@@ -3449,7 +3482,7 @@ function drawVehicle(v){
   }
   ctx.restore();
 }
-function drawPulse(p){ const [x,y]=proj([p.s.lon,p.s.lat]);
+function drawPulse(p){ if (farSide([p.s.lon,p.s.lat])) return; const [x,y]=proj([p.s.lon,p.s.lat]);
   ctx.save(); ctx.globalAlpha=(1-p.u)*.9; ctx.strokeStyle=P.color; ctx.lineWidth=U*.22;
   ctx.beginPath(); ctx.arc(x,y,U*(.5+2.4*p.u),0,7); ctx.stroke(); ctx.restore(); }
 function wrapLines(text,maxW,maxLines){
@@ -3516,7 +3549,7 @@ const accCol = () => (P.color && !/^#?f{3,6}$/i.test(P.color)) ? P.color : '#ff4
 function tripEnds(){ const v=TL.valid, a=v[0]; let b=v[v.length-1];
   if (v.length>2 && hav([a.lon,a.lat],[b.lon,b.lat])<30){ let far=0; for (const s of v){ const d=hav([a.lon,a.lat],[s.lon,s.lat]); if (d>far){ far=d; b=s; } } }
   return [a,b]; }
-function tripPlaces(){ const seen=new Set(), out=[]; TL.valid.forEach((v,i)=>{ if (v.layover&&i>0&&i<TL.valid.length-1) return; const k=v.lat.toFixed(2)+','+v.lon.toFixed(2); if (!seen.has(k)){ seen.add(k); out.push(v); } }); return out; }
+function tripPlaces(){ const seen=new Set(), out=[]; TL.valid.forEach((v,i)=>{ if (v.layover&&i>0&&i<TL.valid.length-1) return; const k=placeKey(v); if (!seen.has(k)){ seen.add(k); out.push(v); } }); return out; }
 const tripCountries = () => [...new Set(TL.valid.map(countryOf).filter(Boolean))];
 const kmNum = () => P.units==='mi' ? TL.km*0.621371 : TL.km;
 const kmUnit = () => P.units==='mi' ? 'mi' : 'km';
@@ -3540,11 +3573,18 @@ function drawCountryBanner(){
   if (P.flags) drawFlag(best.cc, fx, y-fs*.78, fs*.95);
   fitFont(name,850,fs,cssW-U*4.6); ctx.fillText(name, fx+(P.flags?fs*1.15:0), y); ctx.restore();
 }
-function drawLegCounter(st){
-  if (!P.legCounter || !st.veh || !TL) return; const L=st.veh.L, p=clamp(st.veh.p,0,1); if (L.km<3) return;
-  const v=kmNum()*0+((P.units==='mi'?L.km*.621371:L.km)*ease(p)); const txt=`+${fmtN(Math.round(v))} ${kmUnit()}`;
-  ctx.save(); ctx.globalAlpha=Math.min(1,st.veh.a||1)*.95; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#fff';
-  ctx.shadowColor='rgba(0,0,0,.55)'; ctx.shadowBlur=U*.4; setFont(750,U*.95); ctx.fillText(txt, cssW/2, cssH*.66); ctx.restore();
+let COUNTER=null; // riquadro occupato dal contatore: i nomi delle tappe lo evitano
+function placeLegCounter(st){
+  COUNTER=null; if (!P.legCounter || !st.veh || !TL) return; const L=st.veh.L, p=clamp(st.veh.p,0,1); if (L.km<3) return;
+  const here=pointAt(L,p).p; if (farSide(here)) return; const [vx,vy]=proj(here), a=merc(L.coords[0]), b=merc(L.coords[L.coords.length-1]);
+  const v=P.units==='mi'?L.km*.621371:L.km, txt=`+${fmtN(v*p)} ${kmUnit()}`, fs=U*.95; setFont(750,fs); const w=ctx.measureText(`+${fmtN(v)} ${kmUnit()}`).width, h=fs*1.5;
+  // tratta orizzontale: sotto il mezzo; tratta verticale: di fianco, così non copre la rotta
+  let x,y; if (Math.abs(b.x-a.x)>Math.abs(b.y-a.y)){ x=vx; y=vy+U*2.9; } else { y=vy; x = vx+U*3.2+w<cssW-U ? vx+U*3.2+w/2 : vx-U*3.2-w/2; }
+  x=clamp(x,w/2+U*.6,cssW-w/2-U*.6); COUNTER={ x:x-w/2,y:y-h/2,w,h, cx:x,cy:y,txt,fs,a:Math.min(1,st.veh.a||1)*.95 };
+}
+function drawLegCounter(){ const c=COUNTER; if (!c) return;
+  ctx.save(); ctx.globalAlpha=c.a; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#fff';
+  ctx.shadowColor='rgba(0,0,0,.65)'; ctx.shadowBlur=U*.4; setFont(750,c.fs); ctx.fillText(c.txt,c.cx,c.cy); ctx.restore();
 }
 function drawIntro(a){
   const t=P.introStyle||'classic', kick=(P.kicker||'').trim(), it=st_t; // it = secondi dall'inizio
@@ -3723,7 +3763,7 @@ function drawSummaryCard(a){
   fitFontT(P.title,850,U*1.45,W-U*2.4-fwid); ctx.fillText(P.title,x+U*1.2,y+U*2.4);
   const sub=subtitleText(); ctx.fillStyle='#6b7280'; fitFont(sub,500,U*.8,W-U*2.4); ctx.fillText(sub,x+U*1.2,y+U*3.6);
   const nLay=TL.valid.filter((v,i)=>v.layover&&i>0&&i<TL.valid.length-1).length;
-  const places=new Set(TL.valid.filter((v,i)=>!(v.layover&&i>0&&i<TL.valid.length-1)).map(v=>v.lat.toFixed(2)+','+v.lon.toFixed(2))).size;
+  const places=new Set(TL.valid.filter((v,i)=>!(v.layover&&i>0&&i<TL.valid.length-1)).map(placeKey)).size;
   const kmv=fmtN((P.units==='mi'?TL.km*0.621371:TL.km)*cu);
   const ccs=[...new Set(TL.valid.map(countryOf).filter(Boolean))];
   const stats=[[Math.round(places*cu),TN(places,'luogo','luoghi')],...(ccs.length>1?[[Math.round(ccs.length*cu),T('Paesi')]]:[]),[kmv,P.units==='mi'?'mi':'km']]; if (TL.days) stats.push([Math.round(TL.days*cu),T('giorni')]);
@@ -3812,11 +3852,11 @@ function drawOverlay(st){
     VEHXY = st.veh && st.veh.a>.05 ? proj(pointAt(st.veh.L,st.veh.p).p) : null;
     TL.valid.forEach((s,i)=>{ if (st.visible[i]>0) drawStop(s,st.visible[i],i,st.age[i]); });
     VEHXY=null;
-    const cur=st.veh?st.veh.L.i+1:-1; drawLabels(cur);
+    placeLegCounter(st); const cur=st.veh?st.veh.L.i+1:-1; drawLabels(cur);
     st.pulses.forEach(drawPulse);
     if (P.fx) st.pulses.forEach(p=>drawConfetti(p, TL.valid.indexOf(p.s)+1));
     if (st.veh){ drawContrail(st.veh); drawVehicle(st.veh); }
-    drawLegCounter(st); drawCountryBanner();
+    drawLegCounter(); COUNTER=null; drawCountryBanner();
     if (st.banner>0) drawBanner(st.banner);
     if (st.odo>0) drawOdo(st.odo, st.km);
     if (st.label && st.label.a>0 && P.labelStyle!=='minimal'){ const L=st.label.L; ctx.save(); ctx.globalAlpha=st.label.a;
@@ -3834,7 +3874,8 @@ function drawOverlay(st){
   ctx.fillStyle=STYLES[P.style].dark?'rgba(255,255,255,.65)':'rgba(0,0,0,.5)'; ctx.fillText(lightMap()&&P.style!=='satellite'?'© Esri · OpenStreetMap':STYLES[P.style].a,cssW-U*.5,cssH-U*.35); ctx.restore();
 }
 function applyCam(cam){
-  map.jumpTo({ center:unmerc(cam.m), zoom:clamp(cam.z,0,20), pitch:cam.pitch||0, bearing:cam.bearing||0 });
+  const ce=unmerc(cam.m); map.jumpTo({ center:ce, zoom:clamp(cam.z,0,20), pitch:cam.pitch||0, bearing:cam.bearing||0 });
+  LOFF=360*Math.round((ce.lng-map.getCenter().lng)/360); VBkey='';
 }
 let needsDraw = true, lastCamKey = '', STAGE_BG='', freezeFrame = false;
 // cielo stellato dietro al globo (sempre uguale, generato una volta)
@@ -3867,6 +3908,8 @@ let aqSum=0, aqN=0, aqLevel=0; const AQ=[PREVIEW_PR, Math.max(.8,PREVIEW_PR*.8),
 function adaptQuality(gap){ if (exporting || warming || bufShown) return; aqSum+=Math.min(gap,120); aqN++;
   if (aqN<45) return; const avg=aqSum/aqN; aqSum=0; aqN=0;
   if (avg>22 && aqLevel<AQ.length-1){ aqLevel++; while (aqLevel<AQ.length-1 && AQ[aqLevel]>=PR) aqLevel++; if (AQ[aqLevel]<PR){ setSize(AQ[aqLevel]); PERF.aq=AQ[aqLevel]; } } }
+let drawnT=-1, drawnAt=0;
+for (const ev of ['input','change','click']) document.addEventListener(ev,()=>{ needsDraw=true; },true);
 function frame(ts){
   const gap=ts-lastTs, dt = Math.min(.1,gap/1000); lastTs = ts;
   if (playing){ PERF.gap+=gap; if (gap>PERF.maxGap) PERF.maxGap=gap; if (gap>50) PERF.long++; adaptQuality(gap); }
@@ -3878,7 +3921,8 @@ function frame(ts){
       if (missing && bufMs < 800){ bufMs += gap; if (bufMs>350 && !bufShown){ setBusy(T('Carico la mappa…')); bufShown=true; } }
       else { if (!missing) bufMs=0; if (bufShown){ setBusy(''); bufShown=false; } tNow += dt; if (tNow >= TL.T){ tNow = TL.T; pause(); } updateTime(); }
     }
-    render(tNow, false);
+    // da ferma: ridisegna solo se cambia qualcosa (o 4 volte al secondo), non 60: il telefono scalda e consuma molto meno
+    if (playing || needsDraw || tNow!==drawnT || ts-drawnAt>250){ if ($('#dash').hidden){ needsDraw=false; drawnT=tNow; drawnAt=ts; render(tNow, false); } }
   }
   requestAnimationFrame(frame);
 }
@@ -3886,15 +3930,16 @@ function fmtT(s){ s=Math.max(0,s); return `${Math.floor(s/60)}:${String(Math.flo
 function updateTime(){ const T=TL?TL.T:0; $('#tCur').textContent=fmtT(tNow); $('#tTot').textContent=fmtT(T);
   if (!scrubbing) $('#scrub').value = T ? Math.round(tNow/T*1000) : 0; }
 function setPlayIcon(){ $('#btnPlay').innerHTML = svgIcon(playing?'pause':'play'); }
-let warmKey='', warming=false, warmAbort=false, playAfterWarm=false, autoWarmTimer=0, prepHide=0;
+let warmKey='', tileKey='', warming=false, warmAbort=false, playAfterWarm=false, autoWarmTimer=0, prepHide=0;
 function setPrep(f, label){ const el=$('#prep'); if (!el) return; clearTimeout(prepHide);
   if (f==null){ el.hidden=true; return; }
   el.hidden=false; el.classList.toggle('done', f==='done');
   if (f==='done'){ el.querySelector('.pi').innerHTML=svgIcon('check'); el.querySelector('.pt').textContent=T(label||'Mappa pronta: premi Play'); prepHide=setTimeout(()=>{ el.hidden=true; },1800); }
   else { el.querySelector('.pi').innerHTML=svgIcon('loader','i spin'); el.querySelector('.pt').textContent=T(label||'Preparo la mappa… {0}%',Math.round(f*100)); el.querySelector('.pb i').style.width=Math.round(f*100)+'%'; } }
-const warmKeyNow = () => JSON.stringify([P.style,P.format,P.globe,P.terrain,P.pitch,P.camera,P.icons,P.color,P.speed,TL&&TL.T.toFixed(2),TL&&TL.legs.length]);
+const tileKeyNow = () => JSON.stringify([styleKey(),P.hideMapLabels,P.format,P.globe,P.terrain,P.pitch,P.camera,P.pace,P.outroStyle,TL&&TL.T.toFixed(2),TL&&TL.valid.map(s=>[s.lat,s.lon])]);
+const warmKeyNow = () => tileKeyNow()+JSON.stringify([P.icons,P.color,P.landmarks,TL&&TL.legs.map(L=>L.mode)]);
 function autoWarm(ms=900){ clearTimeout(autoWarmTimer); autoWarmTimer=setTimeout(()=>{
-  if (!TL || playing || exporting || warming || !$('#dash').hidden) return;
+  if (!TL || playing || exporting || starting || warming || !$('#dash').hidden) return;
   if (useSmooth()){ pvRestore(); return; }   // l'anteprima fluida si crea solo premendo Play
   if (warmKeyNow()!==warmKey) warmTiles(); }, ms); }
 /* ---------- anteprima pre-registrata: si crea con lo stesso motore dell'esportazione (mai scatti),
@@ -3908,7 +3953,9 @@ function pvValid(){ return !!PV.url && PV.key===pvKeyNow(); }
 function pvShow(on){ pvVid.hidden=!on; if (!on){ try{ pvVid.pause(); }catch(e){} } }
 async function buildPreview(){
   if (PV.building || exporting || !TL || !(TL.legs.length||TL.valid.length)) return false;
-  const key=pvKeyNow(); PV.building=true; PV.cancel=false;
+  PV.building=true; PV.cancel=false;
+  if (warming){ warmAbort=true; while (warming) await wait(30); if (PV.cancel || exporting){ PV.building=false; return false; } } // mai due lavori insieme sulla stessa mappa
+  const key=pvKeyNow();
   // fermo-immagine sopra l'anteprima mentre il video si crea sotto
   try{ freezeFrame=true; lastCamKey=''; render(tNow,true); freezeFrame=false; const sn=$('#pvSnap'); sn.width=out.width; sn.height=out.height; sn.getContext('2d').drawImage(out,0,0); sn.hidden=false; }catch(e){ freezeFrame=false; }
   exporting=true; pvShow(false);
@@ -3920,7 +3967,7 @@ async function buildPreview(){
       onProgress:p=>setPrep(p,'Creo l’anteprima fluida… {0}%') });
     if (PV.url) URL.revokeObjectURL(PV.url);
     PV.url=URL.createObjectURL(r.blob); PV.key=key; pvVid.src=PV.url;
-    try{ IDB.set('pv:'+LIB.current,{ key, blob:r.blob }); }catch(e){}
+    IDB.set('pv:'+LIB.current,{ key, blob:r.blob }).catch(()=>{});
     await new Promise(res=>{ const done=()=>res(); pvVid.onloadeddata=done; pvVid.onerror=done; setTimeout(done,4000); });
     ok=true;
   } catch(e){ if (e.message!=='cancel') toast(T('Anteprima non riuscita: ')+e.message,6000); }
@@ -3949,7 +3996,7 @@ async function warmTiles(){
   const ts=new Set(); for (let t=0;t<=TL.T;t+=.5) ts.add(+t.toFixed(2));
   for (const sg of TL.segs){ ts.add(+sg.t0.toFixed(2)); if (sg.type==='move') for (let t=sg.t0;t<sg.t1;t+=.2) ts.add(+t.toFixed(2)); }
   let pz=null; for (let t=0;t<=TL.T;t+=1/30){ const c=stateAt(t).cam; if (!c) continue; const z=Math.floor(c.z); if (z!==pz){ ts.add(+t.toFixed(2)); pz=z; } }
-  const list=[...ts].filter(t=>t<=TL.T).sort((a,b)=>a-b);
+  const tk=tileKeyNow(), list=tk===tileKey ? [] : [...ts].filter(t=>t<=TL.T).sort((a,b)=>a-b); // mappa già pronta: basta rifare mezzi e scritte
   // l'anteprima resta ferma sull'immagine attuale: la mappa che salta da un punto all'altro sotto non si vede
   freezeFrame=true; lastCamKey=''; render(tNow,true);
   try{
@@ -3959,17 +4006,18 @@ async function warmTiles(){
       map.redraw(); await tilesReady(2500); map.redraw(); // disegno anche a pezzi caricati: la scheda grafica prepara tutto ora, non durante il Play
       setPrep((k+1)/list.length*.9);
     }
+    tileKey=tk;
     await warmVehicles(f=>setPrep(.9+f*.1));
     if (warmAbort || TL!==myTL) throw 'abort';
     // prova generale nascosta del disegno sopra la mappa (scritte, percorsi, monumenti, intro/finale):
     // il browser prepara ora i suoi "programmi" grafici, invece di bloccarsi la prima volta durante il Play
     const sn=$('#pvSnap'); try{ sn.width=out.width; sn.height=out.height; sn.getContext('2d').drawImage(out,0,0); sn.hidden=false; }catch(e){}
     freezeFrame=false;
-    for (let t=0, i=0; t<=TL.T; t+=.25, i++){ const st=stateAt(t); if (st.cam){ applyCam(st.cam); lastCamKey=''; } drawOverlay(st); if (i%12===0) await wait(0); }
-    freezeFrame=true; sn.hidden=true;
+    for (let t=0, i=0; t<=TL.T; t+=.25, i++){ const st=stateAt(t); if (st.cam){ applyCam(st.cam); lastCamKey=''; } drawOverlay(st); if (i%12===0){ await wait(0); if (warmAbort || TL!==myTL) throw 'abort'; } }
+    freezeFrame=true;
     warmKey=key;
   } catch(e){ if (e!=='abort') throw e; }
-  finally { warming=false; freezeFrame=false; lastCamKey=''; render(tNow,true); $('#btnPlay').classList.remove('wait'); }
+  finally { warming=false; freezeFrame=false; $('#pvSnap').hidden=true; lastCamKey=''; render(tNow,true); $('#btnPlay').classList.remove('wait'); }
   if (warmKey!==key){ setPrep(null); autoWarm(1500); return false; }   // interrotto: riprova quando sei fermo
   if (playAfterWarm){ playAfterWarm=false; setPrep(null); startPlaying(); } else setPrep('done');
   return true;
@@ -3996,7 +4044,10 @@ $('#scrub').addEventListener('input', e => { if (warming) warmAbort=true; scrubb
 $('#scrub').addEventListener('change', () => scrubbing = false);
 $('#btnPlay').onclick = () => playing ? pause() : play();
 $('#btnRestart').onclick = () => { tNow = 0; if (!pvVid.hidden){ try{ pvVid.currentTime=0; }catch(_){} } if (playing){ stopAudio(); startAudio(); } updateTime(); };
-document.addEventListener('keydown', e => { if (e.code==='Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)){ e.preventDefault(); playing?pause():play(); } });
+const uiBusy = () => !$('#dash').hidden || !$('#modal').hidden || !$('#doneModal').hidden || !$('#sheet').hidden;
+document.addEventListener('keydown', e => { if (e.code==='Space' && !uiBusy() && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)){ e.preventDefault(); playing?pause():play(); } });
+async function loadMusic(id){ music=null; syncUI(); // la musica è salvata con il viaggio
+  try{ const m=await IDB.get('mus:'+id); if (!m || !m.buf) return; const buf=await new OfflineAudioContext(2,1,48000).decodeAudioData(m.buf); if (LIB.current===id && !music){ music={ name:m.name, buffer:buf }; syncUI(); if (playing){ stopAudio(); startAudio(); } } }catch(e){} }
 function setBusy(msg){ $('#busy').innerHTML = msg ? (msg.startsWith('⚠') ? esc(msg) : svgIcon('loader','i spin')+esc(msg)) : ''; }
 
 /* ===================== formato / stage ===================== */
@@ -4009,7 +4060,7 @@ function previewPR(){ return AQ[aqLevel]; }
 function setSize(pr){
   PR = pr; out.width=Math.round(cssW*PR/2)*2; out.height=Math.round(cssH*PR/2)*2;
   out.style.width=cssW+'px'; out.style.height=cssH+'px';
-  map.setPixelRatio(PR); map.resize(); lastCamKey='';
+  map.setPixelRatio(PR); map.resize(); lastCamKey=''; needsDraw=true;
 }
 function setFormat(){
   [cssW,cssH]=FORMATS[P.format]; U=Math.min(cssW,cssH)/30;
@@ -4019,10 +4070,13 @@ function setFormat(){
 window.addEventListener('resize', fitStage);
 
 /* ===================== UI: tappe ===================== */
+const geoCache=new Map();
 async function geoSearch(q){
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=it&q='+encodeURIComponent(q));
+  const ck=q.toLowerCase(); if (geoCache.has(ck)) return geoCache.get(ck);
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language='+LANG+'&q='+encodeURIComponent(q));
   const j = await r.json();
-  return j.map(x=>({ name:x.name || x.display_name.split(',')[0], full:x.display_name, lat:+x.lat, lon:+x.lon, cc:((x.address&&x.address.country_code)||'').toUpperCase() }));
+  const res=j.map(x=>({ name:x.name || x.display_name.split(',')[0], full:x.display_name, lat:+x.lat, lon:+x.lon, cc:((x.address&&x.address.country_code)||'').toUpperCase() }));
+  geoCache.set(ck,res); return res;
 }
 const COORD_RE = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
 function renderStops(){
@@ -4111,7 +4165,7 @@ $('#btnAdd').onclick=()=>{ const last=stops[stops.length-1]; stops.push(mkStop({
 
 /* ---- clic sulla mappa ---- */
 async function reverseName(lat,lon){
-  try{ const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=it&lat=${lat}&lon=${lon}`)).json();
+  try{ const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=${LANG}&lat=${lat}&lon=${lon}`)).json();
     const a=j.address||{}; reverseName.cc=(a.country_code||'').toUpperCase(); return j.name || a.city || a.town || a.village || a.municipality || a.county || a.state || ''; }catch(e){ return ''; }
 }
 out.addEventListener('click', e=>{ if (exporting) return; clearTimeout(out._ct); out._ct=setTimeout(()=>{ playing?pause():play(); },250); });
@@ -4120,7 +4174,7 @@ out.addEventListener('dblclick', async e=>{ clearTimeout(out._ct);
   const r=out.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*cssW, y=(e.clientY-r.top)/r.height*cssH;
   const ll=map.unproject([x,y]); if (!ll || !isFinite(ll.lat)) return;
   const last=stops[stops.length-1];
-  const s=mkStop({ name:T('Tappa {0}',stops.length+1), lat:+ll.lat.toFixed(5), lon:+ll.lng.toFixed(5), mode:last?last.mode:'car' });
+  const s=mkStop({ name:T('Tappa {0}',stops.length+1), lat:+ll.lat.toFixed(5), lon:+wrapLon(ll.lng).toFixed(5), mode:last?last.mode:'car' });
   stops.push(s); renderStops(); scheduleBuild();
   const n=await reverseName(s.lat,s.lon); if (n && stops.includes(s)){ s.name=n; s.cc=reverseName.cc||''; renderStops(); save(); }
   toast(T('Tappa aggiunta: {0}',s.name));
@@ -4230,17 +4284,17 @@ function wireSettings(){
   $('#btnNoCover').onclick=()=>{ P.cover=''; onSetting('cover'); };
   $('#fileCover').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; const p=await loadPhoto(f); if (p){ P.cover=p.src; onSetting('cover'); toast(T('Foto di copertina impostata')); } };
   $('#btnMusic').onclick=()=>$('#fileMusic').click();
-  $('#btnNoMusic').onclick=()=>{ pause(); music=null; syncUI(); };
+  $('#btnNoMusic').onclick=()=>{ pause(); music=null; IDB.del('mus:'+LIB.current).catch(()=>{}); syncUI(); };
   $('#fileMusic').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
-    try{ audioCtx = audioCtx || new AudioContext(); const buf=await audioCtx.decodeAudioData(await f.arrayBuffer());
-      pause(); music={ name:f.name, buffer:buf }; syncUI(); toast(T('Musica aggiunta: ')+f.name); }
+    try{ audioCtx = audioCtx || new AudioContext(); const raw=await f.arrayBuffer(), keep=raw.slice(0), buf=await audioCtx.decodeAudioData(raw);
+      pause(); music={ name:f.name, buffer:buf }; if (keep.byteLength<4e7) IDB.set('mus:'+LIB.current,{ name:f.name, buf:keep }).catch(()=>{}); syncUI(); toast(T('Musica aggiunta: ')+f.name); }
     catch(err){ toast(T('Formato audio non supportato.')); } };
 }
 
 /* ===================== salvataggio ===================== */
-function serial(withPhotos=true){ return { v:1, P, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', landmark:s.landmark||'auto', cc:s.cc||'', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
+function serial(withPhotos=true){ return { v:1, P:{...P}, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='20.12.2026 · 8';
+const APP_VER='24.12.2026 · 1', BUILD='ce282aa4a2';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -4249,15 +4303,33 @@ const IDB = { db:null,
   async get(k){ const db=await this.open(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); },
   async del(k){ const db=await this.open(); return new Promise(res=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete=()=>res(true); tx.onerror=()=>res(false); }); },
   async set(k,v){ const db=await this.open(); return new Promise((res,rej)=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=()=>res(true); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); } };
+/* Ogni viaggio è un record a sé ("trip:<id>") più un indice. Prima ogni modifica riscriveva TUTTI i viaggi con tutte le foto
+   (lento sul telefono), e due schede aperte si cancellavano i viaggi a vicenda. */
+const later = (p,ms) => Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej('idb-timeout'),ms))]);
 async function libLoad(){
-  try{ const o=await Promise.race([IDB.get('lib'), new Promise((_,rej)=>setTimeout(()=>rej('idb-timeout'),3000))]); if (o && o.trips){ LIB=o; return; } }catch(e){ if (e==='idb-timeout') IDB.db=null; }
-  try{ const o=JSON.parse(localStorage.getItem(LIB_KEY)||'null'); if (o && o.trips) LIB=o; }catch(e){}
+  for (const ms of [4000,12000]){ try{ await later(IDB.open(),ms); break; }catch(e){ IDB.db=null; } }
+  try{
+    const db=await later(IDB.open(),12000);
+    const [idx,old,keys,vals]=await later(new Promise((res,rej)=>{ const st=db.transaction('kv').objectStore('kv'), rg=IDBKeyRange.bound('trip:','trip:\uffff'), q=[st.get('index'),st.get('lib'),st.getAllKeys(rg),st.getAll(rg)];
+      q[3].onsuccess=()=>res(q.map(x=>x.result)); q[3].onerror=()=>rej(q[3].error); }),12000);
+    if (idx || keys.length){
+      const trips={}; keys.forEach((k,i)=>{ trips[k.slice(5)]=vals[i]; });
+      const order=((idx&&idx.order)||[]).filter(id=>trips[id]); for (const id in trips) if (!order.includes(id)) order.push(id); // recupera viaggi creati da un'altra scheda
+      LIB={ current:idx&&trips[idx.current]?idx.current:order[0]||null, order, trips };
+      if (old && idx && idx.migrated && Date.now()-idx.migrated>14*864e5) IDB.del('lib').catch(()=>{}); // vecchio archivio: tenuto due settimane come copia di sicurezza
+      LIB.migrated=idx&&idx.migrated; return; }
+    if (old && old.trips){ LIB={ current:old.current, order:(old.order||[]).filter(id=>old.trips[id]), trips:old.trips, migrated:Date.now() }; await libWrite(LIB.order); return; }
+  }catch(e){ console.warn('archivio',e); }
+  try{ const o=JSON.parse(localStorage.getItem(LIB_KEY)||'null'); if (o && o.trips){ LIB=o; await libWrite(LIB.order); } }catch(e){}
 }
 let libQueue=Promise.resolve(true);
-function libWrite(){
-  const snap=JSON.parse(JSON.stringify(LIB));
-  libQueue = libQueue.then(()=>IDB.set('lib',snap)).then(()=>{ try{ localStorage.removeItem(LIB_KEY); localStorage.removeItem('routereel'); }catch(e){} return true; })
-    .catch(()=>{ try{ localStorage.setItem(LIB_KEY, JSON.stringify(snap)); return true; }catch(e){ return false; } });
+function libWrite(changed=[]){ // salva l'indice e solo i viaggi indicati (quelli eliminati vengono tolti)
+  libQueue = libQueue.then(async()=>{ const db=await IDB.open(); await new Promise((res,rej)=>{ const tx=db.transaction('kv','readwrite'), st=tx.objectStore('kv');
+      for (const id of changed) LIB.trips[id] ? st.put(LIB.trips[id],'trip:'+id) : st.delete('trip:'+id);
+      st.put({ v:2, current:LIB.current, order:LIB.order, migrated:LIB.migrated },'index');
+      tx.oncomplete=res; tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); })
+    .then(()=>{ try{ localStorage.removeItem(LIB_KEY); localStorage.removeItem('routereel'); }catch(e){} return true; })
+    .catch(()=>{ try{ localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); return true; }catch(e){ return false; } });
   return libQueue;
 }
 function libAdd(proj, atFront=false){ const id=newId(); LIB.trips[id]=proj; atFront?LIB.order.unshift(id):LIB.order.push(id); return id; }
@@ -4283,7 +4355,7 @@ function drawSketch(cv,t){
   const v=(t.stops||[]).filter(s=>s.lat!=null);
   if (!v.length){ g.fillStyle='#94a3b8'; g.font='600 13px '+FONT; g.textAlign='center'; g.fillText(T('Nessuna tappa'),W/2,H/2+4); return; }
   const pr=s=>[s.lon/360, -Math.log(Math.tan(Math.PI/4+s.lat*Math.PI/360))/(2*Math.PI)];
-  const Q=v.map(pr);
+  const Q=v.map(pr); for (let i=1;i<Q.length;i++) Q[i][0]+=Math.round(Q[i-1][0]-Q[i][0]);
   const xs=Q.map(p=>p[0]), ys=Q.map(p=>p[1]);
   const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
   const sp=Math.max(x1-x0,y1-y0,0.002), cx=(x0+x1)/2, cy=(y0+y1)/2;
@@ -4320,22 +4392,22 @@ function renderDash(){
   const n2=$('#dNew2'); if (n2) n2.onclick=newTrip;
 }
 async function openTrip(id){ closeDash(); if (id!==LIB.current) await switchTrip(id); }
-function openDash(){ if (PV.building) PV.cancel=true; if (LIB.current){ clearTimeout(saveTimer); flushSave(); } pause(); closeSheet&&closeSheet(); $('#dash').hidden=false; document.body.classList.add('dashOpen'); $('#dSearch').value=''; renderDash(); $('#dash').scrollTop=0; }
+function openDash(){ if (PV.building) PV.cancel=true; if (warming) warmAbort=true; clearTimeout(autoWarmTimer); if (LIB.current){ clearTimeout(saveTimer); flushSave(); } pause(); closeSheet&&closeSheet(); $('#dash').hidden=false; document.body.classList.add('dashOpen'); $('#dSearch').value=''; renderDash(); $('#dash').scrollTop=0; }
 function closeDash(){ $('#dash').hidden=true; document.body.classList.remove('dashOpen'); setTimeout(()=>{ fitStage(); setTopH(); },30); autoWarm(800); }
-async function newTrip(){ if (LIB.current) flushSave(); const id=libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] }, true); closeDash(); await switchTrip(id); }
+async function newTrip(){ if (LIB.current) flushSave(); const id=libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] }, true); libWrite([id]); closeDash(); await switchTrip(id); }
 async function dashAct(act,id){
   const t=LIB.trips[id]; if (!t) return;
   if (act==='ren'){ const n=prompt(T('Nuovo nome del viaggio'), (t.P&&t.P.title)||''); if (n==null || !n.trim()) return;
-    t.P.title=n.trim(); t.updated=Date.now(); if (id===LIB.current){ P.title=t.P.title; syncUI(); renderTrips(); } libWrite(); renderDash(); }
+    t.P.title=n.trim(); t.updated=Date.now(); if (id===LIB.current){ P.title=t.P.title; syncUI(); renderTrips(); } libWrite([id]); renderDash(); }
   if (act==='exp'){ if (id===LIB.current){ clearTimeout(saveTimer); flushSave(); }
     download(new Blob([JSON.stringify(LIB.trips[id])],{type:'application/json'}), slug(t.P&&t.P.title)+'.routereel.json');
     toast(T('Viaggio esportato: lo trovi nella cartella Download.'),5000); return; }
-  if (act==='dup'){ if (id===LIB.current) flushSave(); const c=JSON.parse(JSON.stringify(LIB.trips[id])); c.P.title=(c.P.title||T('Viaggio'))+' '+T('(copia)'); c.updated=Date.now(); libAdd(c,true); libWrite(); renderDash(); toast(T('Viaggio duplicato.')); }
+  if (act==='dup'){ if (id===LIB.current) flushSave(); const c=JSON.parse(JSON.stringify(LIB.trips[id])); c.P.title=(c.P.title||T('Viaggio'))+' '+T('(copia)'); c.updated=Date.now(); const nid=libAdd(c,true); libWrite([nid]); IDB.get('mus:'+id).then(m=>m&&IDB.set('mus:'+nid,m)).catch(()=>{}); renderDash(); toast(T('Viaggio duplicato.')); }
   if (act==='del'){ if (!confirm(T('Eliminare “{0}”? L’operazione non si può annullare.',(t.P&&t.P.title)||T('questo viaggio')))) return;
-    delete LIB.trips[id]; LIB.order=LIB.order.filter(x=>x!==id); IDB.del('pv:'+id).catch(()=>{});
-    if (!LIB.order.length) libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] });
-    if (id===LIB.current){ LIB.current=null; await switchTrip(LIB.order[0]); }
-    libWrite(); renderDash(); toast(T('Viaggio eliminato.')); }
+    delete LIB.trips[id]; LIB.order=LIB.order.filter(x=>x!==id); for (const k of ['pv:','mus:']) IDB.del(k+id).catch(()=>{});
+    const chg=[id]; if (!LIB.order.length) chg.push(libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] }));
+    if (id===LIB.current){ LIB.current=null; dirty=false; await switchTrip(LIB.order[0]); }
+    libWrite(chg); renderDash(); toast(T('Viaggio eliminato.')); }
 }
 $('#dClose').onclick=closeDash;
 $('#dImport').onclick=()=>$('#dFile').click();
@@ -4347,14 +4419,14 @@ $('#dBackup').onclick=()=>{ if (LIB.current){ clearTimeout(saveTimer); flushSave
 $('#dFile').onchange=async e=>{ const files=[...e.target.files]; e.target.value=''; if (!files.length) return;
   if (LIB.current){ clearTimeout(saveTimer); flushSave(); }
   const have=new Set(Object.values(LIB.trips).map(t=>JSON.stringify({P:t.P&&t.P.title,s:(t.stops||[]).map(x=>[x.lat,x.lon,x.mode])})));
-  let added=0, same=0, bad=0;
+  let added=0, same=0, bad=0; const ids=[];
   for (const f of files){ try{ const o=JSON.parse(await f.text());
       const list = o && o.routereel==='backup' && Array.isArray(o.trips) ? o.trips : [o];
       for (const t of list){ if (!t || !Array.isArray(t.stops)) { bad++; continue; }
         const key=JSON.stringify({P:t.P&&t.P.title,s:t.stops.map(x=>[x.lat,x.lon,x.mode])}); if (have.has(key)){ same++; continue; } have.add(key);
-        t.P={ ...DEFAULTS, ...(t.P||{}) }; t.updated=Date.now(); libAdd(t,true); added++; }
+        t.P={ ...DEFAULTS, ...(t.P||{}) }; t.updated=t.updated||Date.now(); ids.push(libAdd(t,true)); added++; }
     }catch(err){ bad++; } }
-  libWrite(); renderDash();
+  libWrite(ids); renderDash();
   toast([added?T('{0} viaggi importati.',added):'', same?T('{0} già presenti, saltati.',same):'', bad?T('{0} file non validi.',bad):''].filter(Boolean).join(' ')||T('Nessun viaggio da importare.'),6000);
 };
 $('#btnDash').onclick=openDash; $('#dNew').onclick=newTrip; $('#dSearch').oninput=renderDash;
@@ -4363,27 +4435,30 @@ document.addEventListener('keydown',e=>{ if (e.key==='Escape' && !$('#dash').hid
 window.addEventListener('pagehide',()=>{ if (LIB.current){ clearTimeout(saveTimer); flushSave(); } });
 
 let saveTimer;
-function flushSave(){ if (!LIB.current) return; const o=serial(true); o.updated=Date.now();
-  if (TL && TL.legs) o.meta={ km:TL.km, modes:[...new Set(TL.legs.map(l=>l.mode))] };
+let dirty=false; // true solo se hai cambiato qualcosa: aprire un viaggio non lo segna più come "modificato adesso"
+const tripMeta = () => TL && TL.legs ? { km:TL.km, modes:[...new Set(TL.legs.map(l=>l.mode))] } : undefined;
+function flushSave(){ if (!LIB.current || !dirty) return; dirty=false; const o=serial(true); o.updated=Date.now(); o.meta=tripMeta();
   LIB.trips[LIB.current]=o;
-  libWrite().then(ok=>{ if (!ok) toast(T('Memoria piena: elimina qualche foto o viaggio.'),6000); }); }
-function save(){ pvInvalidate(); snapHistory(); clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ flushSave(); $('#tripName').textContent=P.title||T('Senza titolo'); },500); }
+  libWrite([LIB.current]).then(ok=>{ if (!ok) toast(T('Memoria piena: elimina qualche foto o viaggio.'),6000); });
+  if (navigator.storage && navigator.storage.persist && !flushSave.asked){ flushSave.asked=true; navigator.storage.persist().catch(()=>{}); } } // chiede al browser di non cancellare i viaggi quando manca spazio
+function save(){ needsDraw=true; pvInvalidate(); if (restoring) return; dirty=true; snapHistory(); clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ flushSave(); $('#tripName').textContent=P.title||T('Senza titolo'); },500); }
 async function switchTrip(id){
   if (!LIB.trips[id]) return; clearTimeout(saveTimer); if (LIB.current && LIB.trips[LIB.current]) flushSave();
   pause(); LIB.current=id; libWrite(); const prev={...P};
   restoring=true; await loadProject(LIB.trips[id]); await applyLoaded(prev); restoring=false;
-  hist=[]; hIdx=-1; snapHistory(); tNow=0; renderTrips(); updateTime();
+  hist=[]; hIdx=-1; histPh.clear(); histArr.length=0; snapHistory(); tNow=0; renderTrips(); updateTime(); loadMusic(id);
 }
 $('#btnNewTrip').onclick=newTrip;
 /* ---- annulla / ripeti ---- */
-let hist=[], hIdx=-1, restoring=false, histTimer;
+let hist=[], hIdx=-1, restoring=false, histTimer; const histPh=new Map(), histArr=[];
 function snapHistory(){ if (restoring) return; clearTimeout(histTimer); histTimer=setTimeout(()=>{
-  const snap=JSON.stringify(serial(true)); if (hist[hIdx]===snap) return;
+  const snap=JSON.stringify(serial(true),(k,v)=>{ if (typeof v!=='string' || v.length<500 || !v.startsWith('data:image')) return v; // le foto stanno in memoria una volta sola
+    if (!histPh.has(v)){ histPh.set(v,histArr.length); histArr.push(v); } return '@foto:'+histPh.get(v); }); if (hist[hIdx]===snap) return;
   hist=hist.slice(0,hIdx+1); hist.push(snap); if (hist.length>60) hist.shift(); hIdx=hist.length-1; syncUndo(); },450); }
 function syncUndo(){ $('#btnUndo').disabled = hIdx<=0; $('#btnRedo').disabled = hIdx>=hist.length-1; }
 async function restoreSnap(i){
   if (i<0 || i>=hist.length) return; restoring=true; hIdx=i; const prev={...P};
-  await loadProject(JSON.parse(hist[i])); await applyLoaded(prev); restoring=false; syncUndo();
+  await loadProject(JSON.parse(hist[i],(k,v)=>typeof v==='string' && v.startsWith('@foto:') ? histArr[+v.slice(6)] : v)); await applyLoaded(prev); restoring=false; save(); syncUndo();
 }
 async function applyLoaded(prev={}){
   if (!setMapStyle()) applyProjection();
@@ -4393,27 +4468,39 @@ async function applyLoaded(prev={}){
 $('#btnUndo').onclick=()=>restoreSnap(hIdx-1);
 $('#btnRedo').onclick=()=>restoreSnap(hIdx+1);
 document.addEventListener('keydown',e=>{
-  if (!(e.ctrlKey||e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (!(e.ctrlKey||e.metaKey) || uiBusy() || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   const k=e.key.toLowerCase();
   if (k==='z' && !e.shiftKey){ e.preventDefault(); restoreSnap(hIdx-1); }
   else if (k==='y' || (k==='z' && e.shiftKey)){ e.preventDefault(); restoreSnap(hIdx+1); }
 });
+// accetta solo vere immagini incorporate (un file o un link altrui non può infilare altro nella pagina)
+const okImg = x => typeof x==='string' && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x);
 async function loadProject(o){
-  P = { ...DEFAULTS, ...(o.P||{}) };
+  P = { ...DEFAULTS, ...(o.P||{}) }; if (P.cover && !okImg(P.cover)) P.cover='';
   if (!STYLES[P.style]) P.style='voyager'; if (P.mapq!=='light' && P.mapq!=='full') P.mapq = IS_MOBILE ? 'light' : 'full'; if (!FONTS[P.font]) P.font='inter'; if (!FORMATS[P.format]) P.format='9:16';
-  stops = await Promise.all((o.stops||[]).map(async s=>mkStop({ name:s.name||'', lat:s.lat??null, lon:s.lon??null, mode:MODES[s.mode]?s.mode:'car', track:s.track||null, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'',
-    photos:(await Promise.all((s.photos||[]).map(src=>new Promise(r=>{ const im=new Image(); im.onload=()=>r({src,img:im}); im.onerror=()=>r(null); im.src=src; })))).filter(Boolean) })));
+  stops = await Promise.all((o.stops||[]).map(async s=>mkStop({ name:s.name||'', lat:s.lat??null, lon:s.lon??null, mode:MODES[s.mode]?s.mode:'car', track:s.track||null, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:/^[A-Za-z]{2}$/.test(s.cc||'')?s.cc:'', landmark:(s.landmark==='none'||LANDMARKS[s.landmark])?s.landmark:'auto',
+    photos:(await Promise.all((s.photos||[]).filter(okImg).map(src=>new Promise(r=>{ const im=new Image(); im.onload=()=>r({src,img:im}); im.onerror=()=>r(null); im.src=src; })))).filter(Boolean) })));
 }
 
 function slug(s){ return (s||'viaggio').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase() || 'viaggio'; }
 function download(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
 
 /* ===================== export MP4 ===================== */
-let cancelExport = false;
-const wait = ms => new Promise(r=>setTimeout(r,ms));
+let cancelExport = false, starting = false;
+// wait(0) non passa dai timer: con la scheda in secondo piano i timer rallentano a 1 al secondo e l'esportazione si fermava quasi
+const wait = ms => ms || !document.hidden ? new Promise(r=>setTimeout(r,ms)) : new Promise(r=>{ const c=new MessageChannel(); c.port1.onmessage=()=>{ c.port1.close(); r(); }; c.port2.postMessage(0); });
+// prima di esportare: niente preparazione o anteprima che muovono la stessa mappa (rovinavano i primi fotogrammi), e percorso aggiornato
+async function settle(){
+  pause(); clearTimeout(autoWarmTimer); clearTimeout(buildTimer);
+  if (PV.building){ PV.cancel=true; while (PV.building) await wait(30); }
+  if (warming){ warmAbort=true; while (warming) await wait(30); }
+  await build(); clearTimeout(autoWarmTimer);
+}
+let wakeLock=null; // lo schermo non si spegne a metà esportazione
+async function keepAwake(on){ try{ if (on){ if (navigator.wakeLock && !wakeLock) wakeLock=await navigator.wakeLock.request('screen'); } else if (wakeLock){ const w=wakeLock; wakeLock=null; await w.release(); } }catch(e){} }
 async function tilesReady(maxMs){
   const t0=performance.now();
-  while (performance.now()-t0 < maxMs){ if (map.loaded()) return true; await wait(15); }
+  while (performance.now()-t0 < maxMs){ if (map.loaded()) return true; if (warmAbort && warming) return false; await wait(15); }
   return false;
 }
 async function pickVideoCodec(w,h,fps,bitrate){
@@ -4474,7 +4561,7 @@ async function renderMovie({ shortSide, fps, audio, onProgress, cancelled }){
       drawOverlay(st);
       const vf=new VideoFrame(out,{ timestamp:Math.round(i*1e6/fps), duration:Math.round(1e6/fps) });
       enc.encode(vf,{ keyFrame:i%(fps*2)===0 }); vf.close();
-      while (enc.encodeQueueSize>6) await wait(4);
+      while (enc.encodeQueueSize>6 && !verr) await new Promise(r=>{ const to=setTimeout(r,250); enc.addEventListener('dequeue',()=>{ clearTimeout(to); r(); },{once:true}); });
       if (i%3===0){ const p=(i+1)/N, el=(performance.now()-t0)/1000; onProgress(p, el/p-el, i+1, N); await wait(0); }
     }
     await enc.flush(); enc.close(); if (verr) throw verr;
@@ -4486,9 +4573,10 @@ async function renderMovie({ shortSide, fps, audio, onProgress, cancelled }){
 async function exportVideo(){
   if (!TL || !TL.legs.length && !TL.valid.length){ toast(T('Aggiungi almeno una tappa.')); return; }
   if (!window.VideoEncoder){ toast(T('Per esportare usa Chrome o Edge aggiornati.'), 6000); return; }
-  pause(); clearTimeout(autoWarmTimer); if (PV.building){ PV.cancel=true; while (PV.building) await wait(50); }
-  exporting=true; cancelExport=false;
-  const modal=$('#modal'); modal.hidden=false; $('#mBar').style.width='0%'; $('#mSub').textContent=T('Preparazione…'); $('#mInfo').innerHTML='&nbsp;';
+  if (exporting || starting) return; starting=true;
+  const modal=$('#modal'); modal.hidden=false; cancelExport=false; $('#mBar').style.width='0%'; $('#mSub').textContent=T('Preparazione…'); $('#mInfo').innerHTML='&nbsp;';
+  try{ await settle(); } finally { starting=false; }
+  exporting=true; keepAwake(true);
   if (!(+P.res)) P.res=DEFAULTS.res; if (!(+P.fps)) P.fps=DEFAULTS.fps;
   const res=+P.res, fps=+P.fps, short=Math.min(cssW,cssH);
   try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); await document.fonts.load('650 20px "Inter"'); }catch(e){}
@@ -4504,7 +4592,7 @@ async function exportVideo(){
   }catch(err){
     if (err.message!=='cancel') toast(T('Esportazione non riuscita: ')+err.message, 8000);
   }
-  modal.hidden=true; exporting=false; setSize(previewPR()); lastCamKey='';
+  modal.hidden=true; exporting=false; keepAwake(false); setSize(previewPR()); lastCamKey='';
   if (ok) showDone();
   autoWarm(2000);
 }
@@ -4551,13 +4639,18 @@ $('#btnPv').onclick=()=>{ document.body.classList.remove('pvMini'); document.bod
 }
 $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{ if (matchMedia('(max-width:900px)').matches) window.scrollTo({top:0,behavior:'smooth'}); }));
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)){
-  const hadCtrl = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').then(reg=>{ setInterval(()=>reg.update().catch(()=>{}), 30*60*1000); }).catch(()=>{});
-  // nuova versione installata mentre l'app è aperta: avviso con pulsante per aggiornare
+  const hadCtrl = !!navigator.serviceWorker.controller; let touched=false; for (const ev of ['pointerdown','keydown']) addEventListener(ev,()=>{ touched=true; },{once:true,capture:true});
+  navigator.serviceWorker.register('sw.js',{ updateViaCache:'none' }).then(reg=>{ const chk=()=>reg.update().catch(()=>{}); setInterval(chk,30*60*1000);
+    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) chk(); }); }).catch(()=>{});
+  const swBuild = () => new Promise(res=>{ const c=navigator.serviceWorker.controller; if (!c) return res(null); const ch=new MessageChannel(); ch.port1.onmessage=e=>res(e.data); c.postMessage('build',[ch.port2]); setTimeout(()=>res(null),2000); });
+  const reload = () => { if (LIB.current){ clearTimeout(saveTimer); flushSave(); } libQueue.then(()=>location.reload()); };
+  // nuova versione scaricata per intero: se non hai ancora toccato nulla si aggiorna da sola, altrimenti avviso con pulsante
   navigator.serviceWorker.addEventListener('controllerchange',async()=>{ if (!hadCtrl || $('#updBar')) return;
-    try{ const v=(await fetch('./?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text())).match(/APP_VER='([^']+)'/); if (!v || v[1]===APP_VER) return; }catch(e){ return; } // avvisa solo se la versione è davvero diversa
+    const b=await swBuild(); if (!b || b===BUILD) return;
+    let auto=false; try{ auto=!touched && sessionStorage.getItem('rr-upd')!==b; sessionStorage.setItem('rr-upd',b); }catch(e){}
+    if (auto) return reload();
     document.body.insertAdjacentHTML('beforeend',`<div id="updBar" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:120;background:#15171c;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;font:600 14px var(--font);box-shadow:0 10px 30px rgba(0,0,0,.3);white-space:nowrap">${esc(T('Nuova versione disponibile'))}<button style="border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 14px var(--font);padding:8px 14px">${esc(T('Aggiorna'))}</button></div>`);
-    $('#updBar button').onclick=()=>{ if (LIB.current){ clearTimeout(saveTimer); flushSave(); } libQueue.then(()=>location.reload()); };
+    $('#updBar button').onclick=reload;
   });
 }
 let installEvt=null;
@@ -4585,20 +4678,20 @@ async function importFromHash(){
   const m=location.hash.match(/^#v=([A-Za-z0-9_-]+)/); if (!m) return false;
   try{ const o=await unpackTrip(m[1]); if (!o.stops) throw 0;
     const same=LIB.order.find(id=>JSON.stringify(LIB.trips[id].stops.map(s=>[s.name,s.lat,s.lon,s.mode]))===JSON.stringify(o.stops.map(s=>[s.name,s.lat,s.lon,s.mode])));
-    const id=same || libAdd(o,true); LIB.current=id; libWrite(); toast(T('Viaggio aperto dal link: ')+((o.P&&o.P.title)||''),5000);
+    const id=same || libAdd(o,true); LIB.current=id; libWrite([id]); toast(T('Viaggio aperto dal link: ')+((o.P&&o.P.title)||''),5000);
   }catch(e){ toast(T('Link del viaggio non valido.')); }
   history.replaceState(null,'',location.pathname+location.search); return true;
 }
 const toggleFull=()=>{ const w=$('#viewport'); if (document.fullscreenElement) document.exitFullscreen(); else w.requestFullscreen&&w.requestFullscreen().catch(()=>{}); };
 $('#btnFull').onclick=toggleFull;
 document.addEventListener('fullscreenchange',()=>setTimeout(fitStage,50));
-document.addEventListener('keydown',e=>{ if (e.key.toLowerCase()==='f' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) toggleFull(); });
+document.addEventListener('keydown',e=>{ if (e.key.toLowerCase()==='f' && !uiBusy() && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) toggleFull(); });
 $('#btnCover').onclick=async()=>{
-  if (!TL) return; pause(); clearTimeout(autoWarmTimer); if (PV.building){ PV.cancel=true; while (PV.building) await wait(50); } exporting=true;
+  if (!TL || exporting || starting) return; starting=true; try{ await settle(); } finally { starting=false; } exporting=true;
   try{ await document.fonts.load(`850 40px "${FONTS[P.font]}"`); }catch(e){}
   setSize(+P.res/Math.min(cssW,cssH)); const st=stateAt(tNow); if (st.cam) applyCam(st.cam);
   map.redraw(); await tilesReady(8000); map.redraw(); drawOverlay(st);
-  out.toBlob(b=>{ download(b, `${slug(P.title)}-copertina.png`); exporting=false; setSize(previewPR()); toast(T('Copertina salvata.')); }, 'image/png');
+  out.toBlob(b=>{ download(b, `${slug(P.title)}-copertina.png`); exporting=false; setSize(previewPR()); lastCamKey=''; autoWarm(); toast(T('Copertina salvata.')); }, 'image/png');
 };
 $('#mCancel').onclick=()=>{ cancelExport=true; };
 
@@ -4609,14 +4702,15 @@ $('#mCancel').onclick=()=>{ cancelExport=true; };
     let old=null; try{ old=JSON.parse(localStorage.getItem('routereel')||'null'); }catch(e){}
     if (old && old.stops && old.stops.length) libAdd(old);
     else libAdd({ v:1, updated:Date.now(), P:{ ...DEFAULTS, title:T('Nuovo viaggio'), subtitle:'' }, stops:[] });
-    LIB.current=LIB.order[0]; libWrite();
+    LIB.current=LIB.order[0]; libWrite(LIB.order);
   }
   const fromLink = await importFromHash();
   if (!LIB.trips[LIB.current]) LIB.current=LIB.order[0];
   await loadProject(LIB.trips[LIB.current]); renderTrips();
-  wireSettings(); syncUI(); onSetting('color');
+  restoring=true; wireSettings(); syncUI(); onSetting('color');
   setMapStyle();
-  setFormat(); renderStops(); setPlayIcon(); updateTime(); snapHistory();
+  setFormat(); renderStops(); setPlayIcon(); updateTime();
+  restoring=false; snapHistory(); loadMusic(LIB.current);
   await loadIcons();
   requestAnimationFrame(frame);
   if (map.loaded() || map.isStyleLoaded()) build(); else { map.once('load', build); setTimeout(()=>{ if(!TL) build(); }, 4000); }

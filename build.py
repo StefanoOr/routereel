@@ -39,5 +39,12 @@ rep = {
 for k, v in rep.items():
     assert k in s, k
     s = s.replace(k, v)
+# numero di build: cambia solo se cambia il contenuto, e finisce sia nella pagina sia nel service worker
+import hashlib
+sw = rd(ROOT, 'src', 'sw.js')
+BUILD = hashlib.sha256((s + sw).encode()).hexdigest()[:10]
+assert '{{BUILD}}' in s
+s = s.replace('{{BUILD}}', BUILD)
 open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(s)
-print('index.html:', len(s) // 1024, 'KB,', len(icons), 'icone')
+open(os.path.join(ROOT, 'sw.js'), 'w', encoding='utf-8').write(sw.replace('{{BUILD}}', BUILD))
+print('build', BUILD, '- index.html:', len(s) // 1024, 'KB,', len(icons), 'icone')
