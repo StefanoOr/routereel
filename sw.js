@@ -1,7 +1,7 @@
 // RouteReel service worker (generato da build.py: BUILD cambia da solo a ogni versione)
 // L'app parte SEMPRE dalla copia completa salvata sul dispositivo: avvio immediato, anche offline o con poca rete.
 // La versione nuova viene scaricata per intero in sottofondo e solo allora prende il posto della vecchia.
-const BUILD = 'ce282aa4a2', CACHE = 'routereel-' + BUILD;
+const BUILD = '5eb52a30da', CACHE = 'routereel-' + BUILD;
 const SHELL = ['./manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

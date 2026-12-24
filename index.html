@@ -3998,8 +3998,10 @@ async function warmTiles(){
   let pz=null; for (let t=0;t<=TL.T;t+=1/30){ const c=stateAt(t).cam; if (!c) continue; const z=Math.floor(c.z); if (z!==pz){ ts.add(+t.toFixed(2)); pz=z; } }
   const tk=tileKeyNow(), list=tk===tileKey ? [] : [...ts].filter(t=>t<=TL.T).sort((a,b)=>a-b); // mappa già pronta: basta rifare mezzi e scritte
   // l'anteprima resta ferma sull'immagine attuale: la mappa che salta da un punto all'altro sotto non si vede
-  freezeFrame=true; lastCamKey=''; render(tNow,true);
   try{
+    // prima aspetto la mappa del punto in cui sei: altrimenti l'immagine ferma resta grigia per tutta la preparazione
+    if (list.length){ lastCamKey=''; render(tNow,true); map.redraw(); await tilesReady(8000); if (warmAbort || TL!==myTL) throw 'abort'; }
+    freezeFrame=true; lastCamKey=''; render(tNow,true);
     for (let k=0;k<list.length;k++){
       if (warmAbort || TL!==myTL) throw 'abort';
       const st=stateAt(list[k]); if (st.cam){ applyCam(st.cam); lastCamKey=''; }
@@ -4294,7 +4296,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P:{...P}, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='24.12.2026 · 1', BUILD='ce282aa4a2';
+const APP_VER='24.12.2026 · 2', BUILD='5eb52a30da';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
