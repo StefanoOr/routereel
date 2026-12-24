@@ -2673,7 +2673,10 @@ function localizeMap(){ // mappa dettagliata: "Milano" invece di "Milan"
     const j=JSON.stringify(f); if (!/name/.test(j) || j.includes('name:'+LANG)) continue;
     const base = Array.isArray(f) ? f : typeof f==='string' && /^\{name[^}]*\}$/.test(f) ? ['coalesce',['get',f.slice(1,-1)],['get','name']] : null; if (!base) continue;
     try{ map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:'+LANG],base]); }catch(e){} } }
-map.on('style.load',()=>{ try{ localizeMap(); }catch(e){} });
+map.on('style.load',()=>{ try{ localizeMap(); }catch(e){}
+  // durante il Play i nomi della mappa si riposizionano 4 volte al secondo, non a ogni fotogramma (era circa un quarto del lavoro). Fermo ed esportazione: sempre precisi
+  const st=map.style, up=st&&st._updatePlacement; if (!up) return; let last=0;
+  st._updatePlacement=function(...a){ const n=performance.now(); if (playing && !exporting && n-last<250) return false; last=n; return up.apply(this,a); }; });
 function setMapStyle(force){ const k=styleKey(); if (!force && k===CUR_STYLE) return false; CUR_STYLE=k; mapErr = 0; warmKey=tileKey=''; lastCamKey=''; map.setStyle(styleSpec(), { diff:false }); return true; }
 map.on('style.load', ()=>{ lastCamKey=''; autoWarm(1200); });
 
@@ -4035,7 +4038,7 @@ async function play(){ if (!TL) return; if (tNow >= TL.T - .05) tNow = 0;
   if (warmKeyNow()!==warmKey){ playAfterWarm=true; await warmTiles(); return; }
   startPlaying(); }
 function startPlaying(){ setPrep(null); playing = true; lastTs = performance.now(); setPlayIcon(); startAudio(); }
-function pause(){ playing = false; playAfterWarm=false; try{ if (!pvVid.paused) pvVid.pause(); }catch(e){} setPlayIcon(); stopAudio(); bufMs=0; if (bufShown){ setBusy(''); bufShown=false; } }
+function pause(){ if (playing) setTimeout(()=>map.triggerRepaint(),0); playing = false; playAfterWarm=false; try{ if (!pvVid.paused) pvVid.pause(); }catch(e){} setPlayIcon(); stopAudio(); bufMs=0; if (bufShown){ setBusy(''); bufShown=false; } }
 function startAudio(){ if (!music) return; try{
   audioCtx = audioCtx || new AudioContext(); audioCtx.resume();
   audioSrc = audioCtx.createBufferSource(); audioSrc.buffer = music.buffer; audioSrc.loop = true;
@@ -4296,7 +4299,7 @@ function wireSettings(){
 /* ===================== salvataggio ===================== */
 function serial(withPhotos=true){ return { v:1, P:{...P}, stops:stops.map(s=>({ name:s.name, lat:s.lat, lon:s.lon, mode:s.mode, track:s.track, date:s.date||'', layover:!!s.layover, note:s.note||'', iata:s.iata||'', cc:s.cc||'', landmark:s.landmark||'auto', photos:withPhotos?s.photos.map(p=>p.src):[] })) }; }
 /* ---- i miei viaggi (libreria) ---- */
-const APP_VER='24.12.2026 · 2', BUILD='5eb52a30da';
+const APP_VER='24.12.2026 · 3', BUILD='04b21fda43';
 const LIB_KEY='routereel-lib';
 let LIB = { current:null, order:[], trips:{} };
 const newId = () => 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
